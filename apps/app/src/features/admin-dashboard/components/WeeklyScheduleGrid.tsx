@@ -29,11 +29,11 @@ function ClassBlock({ classItem, gridStartHour }: ClassBlockProps) {
     >
       <View style={[styles.classAccent, { backgroundColor: classItem.accentColor }]} />
       <View style={styles.classCopy}>
-        <Text style={[styles.classTitle, { color: classItem.accentColor }]}>
+        <Text numberOfLines={2} style={[styles.classTitle, { color: classItem.accentColor }]}>
           {classItem.subject}
         </Text>
         <Text style={[styles.classMeta, { color: classItem.accentColor }]}>{classItem.time}</Text>
-        <Text style={[styles.classMeta, { color: classItem.accentColor }]}>
+        <Text numberOfLines={2} style={[styles.classMeta, { color: classItem.accentColor }]}>
           {classItem.location}
         </Text>
       </View>
@@ -114,23 +114,24 @@ const styles = StyleSheet.create({
     right: 0
   },
   classCopy: {
+    flex: 1,
     justifyContent: 'center',
-    paddingHorizontal: 10
+    paddingHorizontal: 8
   },
   classMeta: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '600',
     letterSpacing: 0,
-    marginTop: 7
+    marginTop: 3
   },
   classTitle: {
-    fontSize: 15,
-    fontWeight: '900',
+    fontSize: 13,
+    fontWeight: '800',
     letterSpacing: 0
   },
   dayColumn: {
     flex: 1,
-    minWidth: 190,
+    minWidth: 150,
     position: 'relative'
   },
   dayHeader: {
@@ -139,7 +140,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '900',
     letterSpacing: 0,
-    minWidth: 190
+    minWidth: 150
   },
   gridCard: {
     backgroundColor: dashboardColors.card,
@@ -147,7 +148,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     borderWidth: 1,
     marginTop: 28,
-    minWidth: 1040,
+    minWidth: 860,
     overflow: 'hidden'
   },
   gridLine: {
@@ -160,8 +161,7 @@ const styles = StyleSheet.create({
     borderBottomColor: dashboardColors.border,
     borderBottomWidth: 1,
     flexDirection: 'row',
-    height: 46,
-    paddingRight: 8
+    height: 46
   },
   timeColumn: {
     width: timeColumnWidth

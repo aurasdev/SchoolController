@@ -7,13 +7,13 @@ import type { AcademicClass } from '@/features/classes/content';
 type Props = { classes: AcademicClass[]; onEdit: (item: AcademicClass) => void };
 
 const columns = [
-  { label: 'CLASS NAME', flex: 2.1 },
-  { label: 'DEPARTMENT', flex: 1.75 },
-  { label: 'TEACHER', flex: 1.5 },
-  { label: 'SCHEDULE', flex: 1.75 },
-  { label: 'STUDENTS', flex: 0.85 },
-  { label: 'STATUS', flex: 0.95 },
-  { label: 'ACTIONS', flex: 0.8 }
+  { label: 'CLASE', flex: 2.1 },
+  { label: 'CARRERA', flex: 1.75 },
+  { label: 'MAESTRO', flex: 1.5 },
+  { label: 'HORARIO', flex: 1.75 },
+  { label: 'ALUMNOS', flex: 0.85 },
+  { label: 'ESTADO', flex: 0.95 },
+  { label: 'ACCIONES', flex: 0.8 }
 ];
 
 export function ClassesTable({ classes, onEdit }: Props) {
@@ -56,23 +56,23 @@ export function ClassesTable({ classes, onEdit }: Props) {
                 <Text style={styles.secondary}>Aula {item.room}</Text>
               </View>
               <Text role="cell" style={[styles.text, { flex: columns[4].flex }]}>
-                {item.students} students
+                {item.students} alumnos
               </Text>
               <View role="cell" style={{ flex: columns[5].flex }}>
                 <View style={[styles.badge, item.status === 'Pending' && styles.pending]}>
                   <Text style={[styles.badgeText, item.status === 'Pending' && styles.pendingText]}>
-                    {item.status}
+                    {item.status === 'Pending' ? 'Pendiente' : 'Activa'}
                   </Text>
                 </View>
               </View>
               <View role="cell" style={[styles.action, { flex: columns[6].flex }]}>
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={`Edit ${item.name}`}
+                  accessibilityLabel={`Editar ${item.name}`}
                   onPress={() => onEdit(item)}
                   style={({ pressed }) => [styles.editButton, pressed && styles.pressed]}
                 >
-                  <Text style={styles.editText}>Edit</Text>
+                  <Text style={styles.editText}>Editar</Text>
                 </Pressable>
               </View>
             </View>

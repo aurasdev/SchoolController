@@ -44,12 +44,12 @@ export function CsvImport({ data, onClose, onImport }: Props) {
           accessibilityViewIsModal
           role="dialog"
           aria-modal
-          accessibilityLabel="Import CSV"
+          accessibilityLabel="Importar CSV"
           style={styles.card}
         >
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
             <Text accessibilityRole="header" style={styles.title}>
-              Import CSV
+              Importar CSV
             </Text>
             <Text style={styles.subtitle}>
               Pega el CSV con los encabezados siguientes y los códigos del catálogo. Usa días de
@@ -103,7 +103,7 @@ export function CsvImport({ data, onClose, onImport }: Props) {
                 onPress={close}
                 style={[styles.button, pending && styles.disabled]}
               >
-                <Text style={styles.buttonText}>Cancel</Text>
+                <Text style={styles.buttonText}>Cancelar</Text>
               </Pressable>
               <Pressable
                 accessibilityRole="button"
@@ -112,7 +112,9 @@ export function CsvImport({ data, onClose, onImport }: Props) {
                 onPress={submit}
                 style={[styles.button, styles.primary, pending && styles.disabled]}
               >
-                <Text style={styles.primaryText}>{pending ? 'Importando…' : 'Import Classes'}</Text>
+                <Text style={styles.primaryText}>
+                  {pending ? 'Importando…' : 'Importar clases'}
+                </Text>
               </Pressable>
             </View>
           </ScrollView>

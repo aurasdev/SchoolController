@@ -45,10 +45,10 @@ export function TeachersView({ teachers, departments, onSave }: Props) {
   const save = async (input: TeacherInput) => {
     await onSave(input, editor?.teacher?.id);
     if (editor?.teacher) {
-      setFeedback('Los datos del docente se actualizaron.');
+      setFeedback('Los datos del maestro se actualizaron.');
     } else {
       resetFilters();
-      setFeedback('Docente registrado.');
+      setFeedback('Maestro registrado.');
     }
     setEditor(undefined);
   };
@@ -57,16 +57,16 @@ export function TeachersView({ teachers, departments, onSave }: Props) {
       <View style={styles.heading}>
         <View style={styles.headingCopy}>
           <Text accessibilityRole="header" style={styles.title}>
-            Gestión de Docentes
+            Gestión de Maestros
           </Text>
-          <Text style={styles.subtitle}>Directorio de docentes del IEST Anáhuac</Text>
+          <Text style={styles.subtitle}>Directorio de maestros del IEST Anáhuac</Text>
         </View>
         <Pressable
           accessibilityRole="button"
           onPress={() => setEditor({})}
           style={({ pressed }) => [styles.newButton, pressed && styles.pressed]}
         >
-          <Text style={styles.newText}>+ Nuevo Docente</Text>
+          <Text style={styles.newText}>+ Nuevo Maestro</Text>
         </Pressable>
       </View>
 
@@ -112,7 +112,7 @@ export function TeachersView({ teachers, departments, onSave }: Props) {
       </View>
 
       <Text accessibilityLiveRegion="polite" style={styles.count}>
-        Mostrando <Text style={styles.strong}>{filtered.length}</Text> docentes
+        Mostrando <Text style={styles.strong}>{filtered.length}</Text> maestros
       </Text>
       {feedback ? (
         <Text accessibilityLiveRegion="polite" style={styles.feedback}>
@@ -126,7 +126,7 @@ export function TeachersView({ teachers, departments, onSave }: Props) {
         />
         {!filtered.length ? (
           <View style={styles.empty}>
-            <Text style={styles.emptyTitle}>No se encontraron docentes</Text>
+            <Text style={styles.emptyTitle}>No se encontraron maestros</Text>
             <Text style={styles.subtitle}>Ajusta los filtros para ver otros resultados.</Text>
             <Pressable accessibilityRole="button" onPress={resetFilters} style={styles.pageButton}>
               <Text style={styles.pageText}>Limpiar filtros</Text>
@@ -139,7 +139,7 @@ export function TeachersView({ teachers, departments, onSave }: Props) {
             <Text style={styles.strong}>
               {filtered.length ? start + 1 : 0}-{Math.min(start + pageSize, filtered.length)}
             </Text>{' '}
-            de <Text style={styles.strong}>{filtered.length}</Text> docentes
+            de <Text style={styles.strong}>{filtered.length}</Text> maestros
           </Text>
           <View style={styles.pages}>
             <PageButton

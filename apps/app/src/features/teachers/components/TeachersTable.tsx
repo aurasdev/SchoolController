@@ -28,7 +28,7 @@ export function TeachersTable({
 }) {
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator contentContainerStyle={styles.scroll}>
-      <View role="table" accessibilityLabel="Directorio de docentes" style={styles.table}>
+      <View role="table" accessibilityLabel="Directorio de maestros" style={styles.table}>
         <View role="row" style={[styles.row, styles.header]}>
           {columns.map((column, index) => (
             <Text

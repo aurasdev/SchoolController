@@ -26,6 +26,11 @@ type Tab = 'All Classes' | 'Active' | 'Pending';
 type Editor = { kind: 'create' } | { kind: 'edit'; item: AcademicClass } | { kind: 'import' };
 const pageSize = 8;
 const tabs: Tab[] = ['All Classes', 'Active', 'Pending'];
+const tabLabels: Record<Tab, string> = {
+  'All Classes': 'Todas',
+  Active: 'Activas',
+  Pending: 'Pendientes'
+};
 
 export function ClassesView({ data, onSave, onImport }: Props) {
   const { classes } = data;
@@ -91,10 +96,10 @@ export function ClassesView({ data, onSave, onImport }: Props) {
       <View style={[styles.heading, compact && styles.compactHeading]}>
         <View style={styles.headingCopy}>
           <Text accessibilityRole="header" style={styles.title}>
-            Class Management
+            Gestión de Clases
           </Text>
           <Text style={styles.subtitle}>
-            Manage all classes across departments and assign academic resources
+            Administra las clases de todas las carreras y asigna los recursos académicos
           </Text>
         </View>
         <View style={styles.actions}>
@@ -103,7 +108,7 @@ export function ClassesView({ data, onSave, onImport }: Props) {
             onPress={() => setEditor({ kind: 'import' })}
             style={({ pressed }) => [styles.button, pressed && styles.pressed]}
           >
-            <Text style={styles.buttonText}>Import CSV</Text>
+            <Text style={styles.buttonText}>Importar CSV</Text>
           </Pressable>
           <Pressable
             accessibilityRole="button"
@@ -114,56 +119,56 @@ export function ClassesView({ data, onSave, onImport }: Props) {
               pressed && styles.pressed
             ]}
           >
-            <Text style={styles.primaryText}>Add New Class</Text>
+            <Text style={styles.primaryText}>+ Nueva Clase</Text>
           </Pressable>
         </View>
       </View>
 
       <View style={styles.filters}>
         <View style={[styles.searchField, compact && styles.compactSearch]}>
-          <Text style={styles.label}>Search</Text>
+          <Text style={styles.label}>Buscar</Text>
           <TextInput
-            accessibilityLabel="Search classes"
+            accessibilityLabel="Buscar clases"
             value={query}
             onChangeText={(value) => {
               setQuery(value);
               setPage(1);
             }}
-            placeholder="Search classes..."
+            placeholder="Buscar clases..."
             placeholderTextColor={colors.textSecondary}
             style={styles.searchInput}
           />
         </View>
         <SelectField
-          label="Department"
+          label="Carrera"
           value={department}
           onChange={(value) => {
             setDepartment(value);
             setPage(1);
           }}
           options={[
-            { label: 'All Departments', value: '' },
+            { label: 'Todas las carreras', value: '' },
             ...data.departments.map((item) => ({ label: item.name, value: item.id }))
           ]}
           style={styles.select}
         />
         <SelectField
-          label="Teacher"
+          label="Maestro"
           value={teacher}
           onChange={(value) => {
             setTeacher(value);
             setPage(1);
           }}
           options={[
-            { label: 'All Teachers', value: '' },
+            { label: 'Todos los maestros', value: '' },
             ...data.teachers.map((item) => ({ label: item.name, value: item.id }))
           ]}
           style={styles.select}
         />
         <View style={styles.switchField}>
-          <Text style={styles.label}>Active only</Text>
+          <Text style={styles.label}>Solo activas</Text>
           <Switch
-            accessibilityLabel="Active only"
+            accessibilityLabel="Solo activas"
             value={activeOnly}
             onValueChange={(value) => {
               setActiveOnly(value);
@@ -176,7 +181,7 @@ export function ClassesView({ data, onSave, onImport }: Props) {
         </View>
       </View>
 
-      <View role="tablist" accessibilityLabel="Class status" style={styles.tabs}>
+      <View role="tablist" accessibilityLabel="Estado de las clases" style={styles.tabs}>
         {tabs.map((value) => (
           <Pressable
             accessibilityRole="tab"
@@ -189,7 +194,9 @@ export function ClassesView({ data, onSave, onImport }: Props) {
             }}
             style={[styles.tab, tab === value && styles.selectedTab]}
           >
-            <Text style={[styles.tabText, tab === value && styles.selectedText]}>{value}</Text>
+            <Text style={[styles.tabText, tab === value && styles.selectedText]}>
+              {tabLabels[value]}
+            </Text>
             {value === 'All Classes' ? (
               <View style={styles.countBadge}>
                 <Text style={styles.countText}>{classes.length}</Text>
@@ -211,22 +218,22 @@ export function ClassesView({ data, onSave, onImport }: Props) {
         />
       ) : (
         <View style={styles.empty}>
-          <Text style={styles.emptyTitle}>No classes found</Text>
-          <Text style={styles.subtitle}>Try another search or adjust your filters.</Text>
+          <Text style={styles.emptyTitle}>No se encontraron clases</Text>
+          <Text style={styles.subtitle}>Prueba otra búsqueda o ajusta los filtros.</Text>
           <Pressable accessibilityRole="button" onPress={resetFilters} style={styles.button}>
-            <Text style={styles.buttonText}>Clear filters</Text>
+            <Text style={styles.buttonText}>Limpiar filtros</Text>
           </Pressable>
         </View>
       )}
 
       <View style={styles.footer}>
         <Text accessibilityLiveRegion="polite" style={styles.summary}>
-          Showing {filtered.length ? start + 1 : 0}-{Math.min(start + pageSize, filtered.length)} of{' '}
-          {filtered.length} classes
+          Mostrando {filtered.length ? start + 1 : 0}-{Math.min(start + pageSize, filtered.length)}{' '}
+          de {filtered.length} clases
         </Text>
-        <View accessibilityLabel="Class pages" style={styles.pages}>
+        <View accessibilityLabel="Páginas de clases" style={styles.pages}>
           <PageButton
-            label="Prev"
+            label="Anterior"
             disabled={currentPage === 1}
             onPress={() => setPage(currentPage - 1)}
           />
@@ -243,7 +250,7 @@ export function ClassesView({ data, onSave, onImport }: Props) {
             </View>
           ))}
           <PageButton
-            label="Next"
+            label="Siguiente"
             disabled={currentPage === pageCount}
             onPress={() => setPage(currentPage + 1)}
           />

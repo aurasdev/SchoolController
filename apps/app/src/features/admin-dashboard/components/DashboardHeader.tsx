@@ -17,7 +17,7 @@ export function DashboardHeader({ isCompact, onSignOut, user }: DashboardHeaderP
     <View style={styles.header}>
       <View style={styles.brandRow}>
         <DashboardLogo />
-        <Text style={styles.brandTitle}>{dashboardCopy.appName}</Text>
+        {isCompact ? null : <Text style={styles.brandTitle}>{dashboardCopy.appName}</Text>}
       </View>
 
       <View style={styles.userRow}>
