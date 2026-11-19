@@ -59,8 +59,15 @@ async function validateAcademicPeriod(client: Prisma.TransactionClient, academic
 
 export async function seedAcademicData(client: PrismaClient) {
   const data = buildAcademicSeedData();
-  // These accounts have no published shared password. A later enrollment/reset flow can issue individual credentials.
-  const passwordHash = await passwordHasher.hash(randomBytes(48).toString('base64url'));
+  // Demo teachers and students share one password so they can sign in during a demo. Production
+  // seeds only set it when SEED_DEMO_PASSWORD is given; otherwise the accounts get an unknown password.
+  const demoPassword =
+    process.env.SEED_DEMO_PASSWORD ??
+    (process.env.NODE_ENV === 'production' ? undefined : 'Escuela2026');
+  const passwordHash = await passwordHasher.hash(
+    demoPassword ?? randomBytes(48).toString('base64url')
+  );
+  const credentialUpdate = demoPassword ? { passwordHash } : {};
   return client.$transaction(
     async (transaction) => {
       await transaction.$executeRaw`SELECT pg_advisory_xact_lock(27531, 1)`;
@@ -111,7 +118,7 @@ export async function seedAcademicData(client: PrismaClient) {
             roleId: teacherRole.id,
             isActive: teacher.employmentStatus === 'Activo'
           },
-          update: {}
+          update: credentialUpdate
         });
         const record = await transaction.teacher.upsert({
           where: { employeeNumber: teacher.employeeNumber },
@@ -152,7 +159,7 @@ export async function seedAcademicData(client: PrismaClient) {
             roleId: studentRole.id,
             isActive: student.isActive
           },
-          update: {}
+          update: credentialUpdate
         });
         const groupId = groupIds.get(student.groupCode);
         if (!groupId) throw new Error(`Unknown student group ${student.groupCode}.`);

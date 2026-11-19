@@ -14,6 +14,7 @@ type AppOptions = {
   corsOrigins?: string[];
   database: Pick<DatabaseConnection, 'checkConnection'>;
   logger?: Pick<Console, 'error'>;
+  meRouter?: Router;
 };
 
 export function createApp({
@@ -21,7 +22,8 @@ export function createApp({
   authRouter,
   corsOrigins,
   database,
-  logger
+  logger,
+  meRouter
 }: AppOptions): Express {
   const app = express();
 
@@ -41,6 +43,9 @@ export function createApp({
   }
   if (academicRouter) {
     app.use('/academic', academicRouter);
+  }
+  if (meRouter) {
+    app.use('/me', meRouter);
   }
   app.use(notFoundHandler);
   app.use(createErrorHandler(logger));

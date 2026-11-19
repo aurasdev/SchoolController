@@ -70,6 +70,14 @@ export type AcademicGroup = {
   academicPeriodId: string;
   studyPlanId: string | null;
 };
+/** What a student or a teacher sees after signing in: who they are and their own classes. */
+export type PortalData = {
+  kind: 'student' | 'teacher';
+  name: string;
+  /** Short lines under the name (enrollment, career, group, employee number…). */
+  details: string[];
+  classes: AcademicClass[];
+};
 /** How well an elective option fits the groups that take its block, best first. */
 export type ElectiveFit = 'fits' | 'shift' | 'conflict' | 'unscheduled';
 export type ElectiveOption = {

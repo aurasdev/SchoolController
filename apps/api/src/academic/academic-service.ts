@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 
 import { Prisma, type PrismaClient } from '@prisma/client';
 import type {
+  AcademicClass,
   AcademicData,
   ClassInput,
   ClassroomInput,
@@ -29,6 +30,44 @@ const days = {
   SUNDAY: 'Dom'
 };
 const duration = (start: Date, end: Date) => (end.getTime() - start.getTime()) / 3_600_000;
+
+/** Relations needed to describe a scheduled class to the UI. */
+export const classInclude = {
+  subject: { include: { department: true } },
+  teacher: { include: { user: true } },
+  group: {
+    include: { _count: { select: { students: { where: { user: { isActive: true } } } } } }
+  },
+  classroom: true,
+  academicPeriod: true
+} satisfies Prisma.ScheduleAssignmentInclude;
+
+export function toAcademicClass(
+  entry: Prisma.ScheduleAssignmentGetPayload<{ include: typeof classInclude }>
+): AcademicClass {
+  const teacherName = entry.teacher.displayName || fullName(entry.teacher.user);
+  return {
+    id: entry.id,
+    subjectId: entry.subjectId,
+    teacherId: entry.teacherId,
+    groupId: entry.groupId,
+    classroomId: entry.classroomId,
+    scheduleId: entry.scheduleId,
+    dayOfWeek: entry.dayOfWeek,
+    startTime: timeAsString(entry.startTime),
+    endTime: timeAsString(entry.endTime),
+    status: entry.status === 'Pending' ? 'Pending' : 'Active',
+    name: entry.subject.name,
+    department: entry.subject.department?.name ?? 'Formación general',
+    teacher: teacherName,
+    initials: initials(teacherName),
+    schedule: `${days[entry.dayOfWeek]} ${timeAsString(entry.startTime)}–${timeAsString(entry.endTime)}`,
+    students: entry.group._count.students,
+    room: entry.classroom.code,
+    group: entry.group.code,
+    academicPeriodId: entry.academicPeriodId
+  };
+}
 const notFound = (label: string) => new AppError(404, 'NOT_FOUND', `${label} no existe.`);
 const conflict = (message: string) => new AppError(409, 'ACADEMIC_CONFLICT', message);
 
@@ -250,17 +289,7 @@ export function createAcademicService(client: PrismaClient) {
             tx.academicPeriod.findMany({ orderBy: { startsOn: 'desc' } }),
             tx.schedule.findMany({ orderBy: { name: 'asc' } }),
             tx.scheduleAssignment.findMany({
-              include: {
-                subject: { include: { department: true } },
-                teacher: { include: { user: true } },
-                group: {
-                  include: {
-                    _count: { select: { students: { where: { user: { isActive: true } } } } }
-                  }
-                },
-                classroom: true,
-                academicPeriod: true
-              },
+              include: classInclude,
               orderBy: [{ subject: { name: 'asc' } }, { dayOfWeek: 'asc' }, { startTime: 'asc' }]
             }),
             tx.classroom.findMany({ orderBy: { code: 'asc' } }),
@@ -360,30 +389,7 @@ export function createAcademicService(client: PrismaClient) {
               name,
               academicPeriodId
             })),
-            classes: assignments.map((entry) => {
-              const teacherName = entry.teacher.displayName || fullName(entry.teacher.user);
-              return {
-                id: entry.id,
-                subjectId: entry.subjectId,
-                teacherId: entry.teacherId,
-                groupId: entry.groupId,
-                classroomId: entry.classroomId,
-                scheduleId: entry.scheduleId,
-                dayOfWeek: entry.dayOfWeek,
-                startTime: timeAsString(entry.startTime),
-                endTime: timeAsString(entry.endTime),
-                status: entry.status === 'Pending' ? 'Pending' : 'Active',
-                name: entry.subject.name,
-                department: entry.subject.department?.name ?? 'Formación general',
-                teacher: teacherName,
-                initials: initials(teacherName),
-                schedule: `${days[entry.dayOfWeek]} ${timeAsString(entry.startTime)}–${timeAsString(entry.endTime)}`,
-                students: entry.group._count.students,
-                room: entry.classroom.code,
-                group: entry.group.code,
-                academicPeriodId: entry.academicPeriodId
-              };
-            }),
+            classes: assignments.map(toAcademicClass),
             classrooms: classrooms.map((room) => ({
               id: room.id,
               code: room.code,

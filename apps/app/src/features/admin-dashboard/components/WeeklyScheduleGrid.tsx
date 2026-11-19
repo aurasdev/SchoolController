@@ -42,8 +42,11 @@ function ClassBlock({ classItem, gridStartHour }: ClassBlockProps) {
 }
 
 export function WeeklyScheduleGrid({ classes }: { classes: WeeklyScheduleClass[] }) {
-  const gridStartHour = Math.min(8, ...classes.map((item) => Math.floor(item.startHour)));
-  const endHour = Math.max(17, ...classes.map((item) => Math.ceil(item.endHour)));
+  // Fit the grid to the classes shown; empty schedules keep the usual 08:00-17:00 window.
+  const gridStartHour = classes.length
+    ? Math.min(...classes.map((item) => Math.floor(item.startHour)))
+    : 8;
+  const endHour = classes.length ? Math.max(...classes.map((item) => Math.ceil(item.endHour))) : 17;
   const scheduleHours = Array.from(
     { length: endHour - gridStartHour },
     (_, index) => `${String(index + gridStartHour).padStart(2, '0')}:00`
