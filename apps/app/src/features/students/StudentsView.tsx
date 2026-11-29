@@ -12,7 +12,7 @@ type Props = {
   groups: AcademicGroup[];
   onSave: (input: StudentInput, id: string) => Promise<void>;
 };
-const pageSize = 25;
+const pageSize = 10;
 
 export function StudentsView({ students, groups, onSave }: Props) {
   const [editing, setEditing] = useState<Student>();
@@ -100,10 +100,10 @@ export function StudentsView({ students, groups, onSave }: Props) {
 }
 
 const styles = StyleSheet.create({
-  screen: { paddingTop: 16, paddingBottom: 24 },
+  screen: { paddingBottom: 24 },
   title: { color: colors.textPrimary, fontSize: 24, lineHeight: 32, fontWeight: '700' },
   subtitle: { color: colors.textSecondary, fontSize: 13, lineHeight: 20, marginTop: 4 },
-  countRow: { alignItems: 'flex-end', marginTop: 72, marginBottom: 56 },
+  countRow: { alignItems: 'flex-start', marginTop: 24, marginBottom: 12 },
   count: { color: colors.textSecondary, fontSize: 12, lineHeight: 20 },
   strong: { color: colors.textPrimary, fontWeight: '500' },
   tableCard: {
@@ -114,9 +114,9 @@ const styles = StyleSheet.create({
     backgroundColor: colors.card
   },
   footer: {
-    minHeight: 112,
-    paddingHorizontal: 14,
-    paddingVertical: 24,
+    minHeight: 56,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',

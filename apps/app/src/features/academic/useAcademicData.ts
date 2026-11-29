@@ -139,6 +139,12 @@ export function useAcademicData() {
     },
     [commit]
   );
+  const saveSubjectHours = useCallback(
+    async (subjectId: string, weeklyBlocks: number) => {
+      await commit(`/subjects/${subjectId}/hours`, { weeklyBlocks }, 'PATCH');
+    },
+    [commit]
+  );
   const dismissNotice = useCallback(() => setNotice(''), []);
   return {
     data,
@@ -150,6 +156,7 @@ export function useAcademicData() {
     importStudyPlan,
     assignGroupPlan,
     saveSubjectTeachers,
+    saveSubjectHours,
     refresh,
     saveTeacher,
     saveStudent,

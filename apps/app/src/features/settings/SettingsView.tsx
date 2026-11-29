@@ -11,6 +11,7 @@ type SettingsViewProps = {
   onAssignPlan: (groupId: string, studyPlanId: string | null) => Promise<void>;
   onImportPlan: (input: StudyPlanImportInput) => Promise<void>;
   onSave: (settings: ShiftSettings) => Promise<void>;
+  onSaveSubjectHours: (subjectId: string, weeklyBlocks: number) => Promise<void>;
   onSaveSubjectTeachers: (subjectId: string, teacherIds: string[]) => Promise<void>;
 };
 
@@ -45,6 +46,7 @@ export function SettingsView({
   onAssignPlan,
   onImportPlan,
   onSave,
+  onSaveSubjectHours,
   onSaveSubjectTeachers
 }: SettingsViewProps) {
   const [draft, setDraft] = useState(data.settings);
@@ -210,7 +212,11 @@ export function SettingsView({
 
       <StudyPlansPanel data={data} onAssign={onAssignPlan} onImport={onImportPlan} />
 
-      <SubjectTeachersPanel data={data} onSave={onSaveSubjectTeachers} />
+      <SubjectTeachersPanel
+        data={data}
+        onSave={onSaveSubjectTeachers}
+        onSaveHours={onSaveSubjectHours}
+      />
 
       <View style={styles.card}>
         <Text style={styles.cardTitle}>Periodos académicos</Text>

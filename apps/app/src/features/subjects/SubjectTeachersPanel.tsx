@@ -9,11 +9,13 @@ import type { SelectOption } from '@/features/classrooms/types';
 type SubjectTeachersPanelProps = {
   data: AcademicData;
   onSave: (subjectId: string, teacherIds: string[]) => Promise<void>;
+  onSaveHours: (subjectId: string, weeklyBlocks: number) => Promise<void>;
 };
 
 const GENERAL = 'general';
+const blockOptions = [1, 2, 3, 4, 5];
 
-export function SubjectTeachersPanel({ data, onSave }: SubjectTeachersPanelProps) {
+export function SubjectTeachersPanel({ data, onSave, onSaveHours }: SubjectTeachersPanelProps) {
   const [filter, setFilter] = useState(data.departments[0]?.id ?? GENERAL);
   const [editingId, setEditingId] = useState<string>();
   const [draft, setDraft] = useState<string[]>([]);
@@ -66,6 +68,18 @@ export function SubjectTeachersPanel({ data, onSave }: SubjectTeachersPanelProps
         : [...current, teacherId]
     );
 
+  const saveHours = async (subjectId: string, weeklyBlocks: number) => {
+    setBusy(true);
+    setError('');
+    try {
+      await onSaveHours(subjectId, weeklyBlocks);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No se pudieron guardar las horas.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const save = async (subjectId: string, teacherIds: string[]) => {
     setBusy(true);
     setError('');
@@ -82,7 +96,10 @@ export function SubjectTeachersPanel({ data, onSave }: SubjectTeachersPanelProps
   return (
     <View style={styles.card}>
       <View>
-        <Text style={styles.cardTitle}>Docentes por materia</Text>
+        <Text style={styles.cardTitle}>Materias: horas y docentes</Text>
+        <Text style={styles.help}>
+          Cada materia pide de 1.5 a 7.5 horas por semana, en bloques de 1.5 horas.
+        </Text>
         <Text style={styles.help}>
           Define quién puede impartir cada materia. Sin lista, cualquier docente de la carrera
           puede; con un solo docente, solo él; con varios, cualquiera de ellos, útil cuando la
@@ -116,7 +133,9 @@ export function SubjectTeachersPanel({ data, onSave }: SubjectTeachersPanelProps
                 <Text style={styles.subjectName}>
                   {subject.name} <Text style={styles.code}>{subject.code}</Text>
                 </Text>
-                <Text style={styles.help}>{summary(subject)}</Text>
+                <Text style={styles.help}>
+                  {subject.weeklyBlocks * 1.5} h por semana · {summary(subject)}
+                </Text>
               </View>
               <Pressable
                 accessibilityRole="button"
@@ -130,6 +149,30 @@ export function SubjectTeachersPanel({ data, onSave }: SubjectTeachersPanelProps
             </View>
             {open ? (
               <View style={styles.editor}>
+                <Text style={styles.help}>Horas por semana</Text>
+                <View style={styles.chips}>
+                  {blockOptions.map((blocks) => {
+                    const selected = subject.weeklyBlocks === blocks;
+                    return (
+                      <Pressable
+                        key={blocks}
+                        accessibilityRole="radio"
+                        accessibilityState={{ checked: selected }}
+                        disabled={busy}
+                        focusable
+                        onPress={() => {
+                          void saveHours(subject.id, blocks);
+                        }}
+                        style={[styles.chip, selected && styles.chipSelected]}
+                      >
+                        <Text style={[styles.chipText, selected && styles.chipTextSelected]}>
+                          {blocks * 1.5} h
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+                <Text style={styles.help}>Docentes habilitados</Text>
                 <View style={styles.chips}>
                   {candidates(subject).map((teacher) => {
                     const selected = draft.includes(teacher.id);

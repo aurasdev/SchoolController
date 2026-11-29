@@ -1,8 +1,11 @@
 import type { Server } from 'node:http';
+import { fileURLToPath } from 'node:url';
 
 import { createApp } from './app.js';
 import { createAcademicRouter } from './academic/academic-router.js';
 import { createAcademicService } from './academic/academic-service.js';
+import { createMeRouter } from './me/me-router.js';
+import { createMeService } from './me/me-service.js';
 import { createAuthModule } from './auth/auth-module.js';
 import { getEnvironment } from './config/env.js';
 import { createDatabaseConnection, type DatabaseConnection } from './database/database.js';
@@ -66,7 +69,15 @@ export async function startServer(): Promise<void> {
       academicRouter: createAcademicRouter(createAcademicService(database.client), auth.service),
       authRouter: auth.router,
       corsOrigins: environment.corsOrigins,
-      database
+      database,
+      meRouter: createMeRouter(createMeService(database.client), auth.service),
+      ...(environment.nodeEnv === 'production'
+        ? {
+            trustProxy: true,
+            // apps/app/dist, built by `npm run build`.
+            webDirectory: fileURLToPath(new URL('../../app/dist', import.meta.url))
+          }
+        : {})
     });
     const server = await listen(app, environment.port);
 

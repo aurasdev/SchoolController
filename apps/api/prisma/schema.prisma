@@ -97,6 +97,8 @@ model Subject {
   name         String               @db.VarChar(150)
   description  String?              @db.Text
   departmentId String?              @map("department_id") @db.Uuid
+  // Weekly class blocks of 90 minutes (1 to 5, that is 1.5 to 7.5 hours).
+  weeklyBlocks Int                  @default(2) @map("weekly_blocks")
   department   Department?          @relation(fields: [departmentId], references: [id], onDelete: Restrict)
   planEntries  StudyPlanSubject[]
   teachers     SubjectTeacher[]
@@ -191,7 +193,9 @@ model ScheduleAssignment {
   startTime        DateTime       @map("start_time") @db.Time(0)
   endTime          DateTime       @map("end_time") @db.Time(0)
   status           String         @default("Active") @db.VarChar(20)
-  schedule         Schedule       @relation(fields: [scheduleId, academicPeriodId], references: [id, academicPeriodId], onDelete: Cascade)
+  // Written by a database trigger from the classroom type; the room overlap constraint reads it.
+  onlineRoom       Boolean        @default(false) @map("online_room")
+  schedule         Schedule      @relation(fields: [scheduleId, academicPeriodId], references: [id, academicPeriodId], onDelete: Cascade)
   academicPeriod   AcademicPeriod @relation(fields: [academicPeriodId], references: [id], onDelete: Restrict)
   subject          Subject        @relation(fields: [subjectId], references: [id], onDelete: Restrict)
   teacher          Teacher        @relation(fields: [teacherId], references: [id], onDelete: Restrict)
@@ -233,10 +237,10 @@ model AcademicActivity {
 model SchedulingSettings {
   id                 Int      @id @default(1)
   shiftRulesEnabled  Boolean  @default(false) @map("shift_rules_enabled")
-  morningSemesters   Int[]    @default([1, 2]) @map("morning_semesters")
-  afternoonSemesters Int[]    @default([3, 4, 5, 6, 7, 8, 9, 10]) @map("afternoon_semesters")
-  morningStart       String   @default("08:00") @map("morning_start") @db.VarChar(5)
-  afternoonStart     String   @default("14:30") @map("afternoon_start") @db.VarChar(5)
+  morningSemesters   Int[]    @default([1, 2, 3, 4]) @map("morning_semesters")
+  afternoonSemesters Int[]    @default([5, 6, 7, 8, 9, 10]) @map("afternoon_semesters")
+  morningStart       String   @default("07:00") @map("morning_start") @db.VarChar(5)
+  afternoonStart     String   @default("13:00") @map("afternoon_start") @db.VarChar(5)
   dayEnd             String   @default("22:00") @map("day_end") @db.VarChar(5)
   updatedAt          DateTime @updatedAt @map("updated_at")
 
@@ -246,15 +250,16 @@ model SchedulingSettings {
 // A career can have several study plans (e.g. 2020 and 2024); each groups' plan decides which
 // semester a subject belongs to, so the same subject can be 5th semester in one plan and 7th in another.
 model StudyPlan {
-  id           String             @id @default(uuid()) @db.Uuid
-  departmentId String             @map("department_id") @db.Uuid
-  year         Int
-  name         String             @db.VarChar(100)
-  department   Department         @relation(fields: [departmentId], references: [id], onDelete: Restrict)
-  subjects     StudyPlanSubject[]
-  groups       Group[]
-  createdAt    DateTime           @default(now()) @map("created_at")
-  updatedAt    DateTime           @updatedAt @map("updated_at")
+  id             String             @id @default(uuid()) @db.Uuid
+  departmentId   String             @map("department_id") @db.Uuid
+  year           Int
+  name           String             @db.VarChar(100)
+  department     Department         @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  subjects       StudyPlanSubject[]
+  electiveBlocks ElectiveBlock[]
+  groups         Group[]
+  createdAt      DateTime           @default(now()) @map("created_at")
+  updatedAt      DateTime           @updatedAt @map("updated_at")
 
   @@unique([departmentId, year])
   @@map("study_plans")
@@ -273,14 +278,31 @@ model SubjectTeacher {
 }
 
 model StudyPlanSubject {
-  id          String    @id @default(uuid()) @db.Uuid
-  studyPlanId String    @map("study_plan_id") @db.Uuid
-  subjectId   String    @map("subject_id") @db.Uuid
-  semester    Int
-  studyPlan   StudyPlan @relation(fields: [studyPlanId], references: [id], onDelete: Cascade)
-  subject     Subject   @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  id              String         @id @default(uuid()) @db.Uuid
+  studyPlanId     String         @map("study_plan_id") @db.Uuid
+  subjectId       String         @map("subject_id") @db.Uuid
+  semester        Int
+  electiveBlockId String?        @map("elective_block_id") @db.Uuid
+  electiveBlock   ElectiveBlock? @relation(fields: [electiveBlockId], references: [id], onDelete: SetNull)
+  studyPlan       StudyPlan      @relation(fields: [studyPlanId], references: [id], onDelete: Cascade)
+  subject         Subject        @relation(fields: [subjectId], references: [id], onDelete: Restrict)
 
   @@unique([studyPlanId, subjectId])
   @@index([subjectId])
+  @@index([electiveBlockId])
   @@map("study_plan_subjects")
+}
+
+// A block of elective options inside a plan (e.g. "Taller deportivo": volleyball, football, chess).
+// The options are the plan subjects that point to the block; each has its own classes and teachers.
+model ElectiveBlock {
+  id          String             @id @default(uuid()) @db.Uuid
+  studyPlanId String             @map("study_plan_id") @db.Uuid
+  name        String             @db.VarChar(100)
+  semester    Int
+  studyPlan   StudyPlan          @relation(fields: [studyPlanId], references: [id], onDelete: Cascade)
+  options     StudyPlanSubject[]
+
+  @@unique([studyPlanId, name])
+  @@map("elective_blocks")
 }

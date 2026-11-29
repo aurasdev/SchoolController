@@ -5,9 +5,11 @@ import type {
   ClassInput
 } from '@school-controller/shared';
 import { useRef, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { timeBlocks } from '@/features/academic/presentation';
 import { AddClassFormField } from '@/features/admin-dashboard/components/AddClassFormField';
+import { FormModal } from '@/features/admin-dashboard/components/FormModal';
 import { dashboardColors as colors } from '@/features/admin-dashboard/tokens';
 import { SelectField } from '@/features/classrooms/components/SelectField';
 
@@ -41,10 +43,12 @@ export function ClassEditor({ data, item, onClose, onSave }: Props) {
     classroomId: item?.classroomId ?? '',
     scheduleId: item?.scheduleId ?? schedules[0]?.id ?? '',
     dayOfWeek: item?.dayOfWeek ?? 'MONDAY',
-    startTime: item?.startTime ?? '08:00',
-    endTime: item?.endTime ?? '09:00',
+    startTime: item?.startTime ?? '07:00',
+    endTime: item?.endTime ?? '08:30',
     status: item?.status ?? 'Active'
   });
+  const [initial] = useState(input);
+  const dirty = JSON.stringify(input) !== JSON.stringify(initial);
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
   const submitting = useRef(false);
@@ -84,9 +88,6 @@ export function ClassEditor({ data, item, onClose, onSave }: Props) {
       };
     });
     setError('');
-  };
-  const close = () => {
-    if (!submitting.current) onClose();
   };
   const save = async () => {
     if (submitting.current) return;
@@ -145,179 +146,186 @@ export function ClassEditor({ data, item, onClose, onSave }: Props) {
   };
 
   return (
-    <Modal transparent animationType="fade" onRequestClose={close}>
-      <View style={styles.backdrop}>
-        <View
-          accessibilityViewIsModal
-          role="dialog"
-          aria-modal
-          accessibilityLabel={item ? 'Editar clase' : 'Nueva clase'}
-          style={styles.card}
-        >
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
-            <Text accessibilityRole="header" style={styles.title}>
-              {item ? 'Editar clase' : 'Nueva clase'}
-            </Text>
+    <FormModal
+      busy={pending}
+      dirty={dirty}
+      label={item ? 'Editar clase' : 'Nueva clase'}
+      onClose={onClose}
+    >
+      {(requestClose) => (
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
+          <Text accessibilityRole="header" style={styles.title}>
+            {item ? 'Editar clase' : 'Nueva clase'}
+          </Text>
+          <Text style={styles.subtitle}>
+            Asigna los recursos académicos y el bloque de horario de la clase.
+          </Text>
+          <View style={styles.grid}>
+            <SelectField
+              label="Materia"
+              value={input.subjectId}
+              placeholder="Selecciona una materia"
+              onChange={selectSubject}
+              options={data.subjects.map((value) => ({
+                label: `${value.code} · ${value.name}`,
+                value: value.id
+              }))}
+              style={styles.status}
+            />
+            <SelectField
+              label="Docente"
+              value={input.teacherId}
+              placeholder="Selecciona un docente"
+              onChange={(value) => setField('teacherId', value)}
+              options={data.teachers
+                .filter(
+                  (value) =>
+                    (value.status === 'Activo' || value.id === item?.teacherId) &&
+                    (!subject?.departmentId || value.departmentId === subject.departmentId) &&
+                    (!subject?.teacherIds.length || subject.teacherIds.includes(value.id))
+                )
+                .map((value) => ({
+                  label: `${value.employeeId} · ${value.name}`,
+                  value: value.id
+                }))}
+              style={styles.status}
+            />
+            <SelectField
+              label="Horario / periodo"
+              value={input.scheduleId}
+              placeholder="Selecciona un horario"
+              onChange={(value) => {
+                if (submitting.current) return;
+                const nextSchedule = data.schedules.find((entry) => entry.id === value);
+                setInput((current) => ({
+                  ...current,
+                  scheduleId: value,
+                  groupId:
+                    group?.academicPeriodId === nextSchedule?.academicPeriodId
+                      ? current.groupId
+                      : ''
+                }));
+                setError('');
+              }}
+              options={schedules.map((value) => ({ label: value.name, value: value.id }))}
+              style={styles.status}
+            />
+            <SelectField
+              label="Grupo"
+              value={input.groupId}
+              placeholder="Selecciona un grupo"
+              onChange={(value) => setField('groupId', value)}
+              options={groups.map((value) => ({
+                label: `${value.code} · ${value.students} alumnos`,
+                value: value.id
+              }))}
+              style={styles.status}
+            />
+            <SelectField
+              label="Aula"
+              value={input.classroomId}
+              placeholder="Selecciona un aula"
+              onChange={(value) => setField('classroomId', value)}
+              options={data.classrooms
+                .filter((value) => value.status === 'available' || value.id === item?.classroomId)
+                .map((value) => ({
+                  label: `${value.code} · ${value.capacity} lugares`,
+                  value: value.id
+                }))}
+              style={styles.status}
+            />
+            <SelectField
+              label="Día"
+              value={input.dayOfWeek}
+              onChange={(value) => setField('dayOfWeek', value)}
+              options={dayOptions}
+              style={styles.status}
+            />
+            <SelectField
+              label="Bloque"
+              value={
+                timeBlocks.find(
+                  (block) => block.start === input.startTime && block.end === input.endTime
+                )?.start ?? ''
+              }
+              placeholder="Horario libre"
+              onChange={(value) => {
+                const block = timeBlocks.find((entry) => entry.start === value);
+                if (!block || submitting.current) return;
+                setInput((current) => ({
+                  ...current,
+                  startTime: block.start,
+                  endTime: block.end
+                }));
+                setError('');
+              }}
+              options={timeBlocks.map((block) => ({
+                label: `${block.start} – ${block.end}`,
+                value: block.start
+              }))}
+              style={styles.status}
+            />
+            <AddClassFormField
+              label="Hora de inicio"
+              placeholder="08:00"
+              value={input.startTime}
+              onChangeText={(value) => setField('startTime', value)}
+              onSubmit={save}
+            />
+            <AddClassFormField
+              label="Hora de fin"
+              placeholder="09:00"
+              value={input.endTime}
+              onChangeText={(value) => setField('endTime', value)}
+              onSubmit={save}
+            />
+            <SelectField
+              label="Estado"
+              value={input.status}
+              onChange={(value) => setField('status', value)}
+              options={[
+                { label: 'Activa', value: 'Active' },
+                { label: 'Pendiente', value: 'Pending' }
+              ]}
+              style={styles.status}
+            />
+          </View>
+          {group ? (
             <Text style={styles.subtitle}>
-              Asigna los recursos académicos y el bloque de horario de la clase.
+              {group.degree} · Semestre {group.semester} · {group.students} alumnos
             </Text>
-            <View style={styles.grid}>
-              <SelectField
-                label="Materia"
-                value={input.subjectId}
-                placeholder="Selecciona una materia"
-                onChange={selectSubject}
-                options={data.subjects.map((value) => ({
-                  label: `${value.code} · ${value.name}`,
-                  value: value.id
-                }))}
-                style={styles.status}
-              />
-              <SelectField
-                label="Docente"
-                value={input.teacherId}
-                placeholder="Selecciona un docente"
-                onChange={(value) => setField('teacherId', value)}
-                options={data.teachers
-                  .filter(
-                    (value) =>
-                      (value.status === 'Activo' || value.id === item?.teacherId) &&
-                      (!subject?.departmentId || value.departmentId === subject.departmentId) &&
-                      (!subject?.teacherIds.length || subject.teacherIds.includes(value.id))
-                  )
-                  .map((value) => ({
-                    label: `${value.employeeId} · ${value.name}`,
-                    value: value.id
-                  }))}
-                style={styles.status}
-              />
-              <SelectField
-                label="Horario / periodo"
-                value={input.scheduleId}
-                placeholder="Selecciona un horario"
-                onChange={(value) => {
-                  if (submitting.current) return;
-                  const nextSchedule = data.schedules.find((entry) => entry.id === value);
-                  setInput((current) => ({
-                    ...current,
-                    scheduleId: value,
-                    groupId:
-                      group?.academicPeriodId === nextSchedule?.academicPeriodId
-                        ? current.groupId
-                        : ''
-                  }));
-                  setError('');
-                }}
-                options={schedules.map((value) => ({ label: value.name, value: value.id }))}
-                style={styles.status}
-              />
-              <SelectField
-                label="Grupo"
-                value={input.groupId}
-                placeholder="Selecciona un grupo"
-                onChange={(value) => setField('groupId', value)}
-                options={groups.map((value) => ({
-                  label: `${value.code} · ${value.students} alumnos`,
-                  value: value.id
-                }))}
-                style={styles.status}
-              />
-              <SelectField
-                label="Aula"
-                value={input.classroomId}
-                placeholder="Selecciona un aula"
-                onChange={(value) => setField('classroomId', value)}
-                options={data.classrooms
-                  .filter((value) => value.status === 'available' || value.id === item?.classroomId)
-                  .map((value) => ({
-                    label: `${value.code} · ${value.capacity} lugares`,
-                    value: value.id
-                  }))}
-                style={styles.status}
-              />
-              <SelectField
-                label="Día"
-                value={input.dayOfWeek}
-                onChange={(value) => setField('dayOfWeek', value)}
-                options={dayOptions}
-                style={styles.status}
-              />
-              <AddClassFormField
-                label="Hora de inicio"
-                placeholder="08:00"
-                value={input.startTime}
-                onChangeText={(value) => setField('startTime', value)}
-                onSubmit={save}
-              />
-              <AddClassFormField
-                label="Hora de fin"
-                placeholder="09:00"
-                value={input.endTime}
-                onChangeText={(value) => setField('endTime', value)}
-                onSubmit={save}
-              />
-              <SelectField
-                label="Estado"
-                value={input.status}
-                onChange={(value) => setField('status', value)}
-                options={[
-                  { label: 'Activa', value: 'Active' },
-                  { label: 'Pendiente', value: 'Pending' }
-                ]}
-                style={styles.status}
-              />
-            </View>
-            {group ? (
-              <Text style={styles.subtitle}>
-                {group.degree} · Semestre {group.semester} · {group.students} alumnos
-              </Text>
-            ) : null}
-            {error ? (
-              <Text accessibilityRole="alert" style={styles.error}>
-                {error}
-              </Text>
-            ) : null}
-            <View style={styles.actions}>
-              <Pressable
-                accessibilityRole="button"
-                disabled={pending}
-                onPress={close}
-                style={[styles.button, pending && styles.disabled]}
-              >
-                <Text style={styles.buttonText}>Cancelar</Text>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityState={{ disabled: pending, busy: pending }}
-                disabled={pending}
-                onPress={save}
-                style={[styles.button, styles.primary, pending && styles.disabled]}
-              >
-                <Text style={styles.primaryText}>{pending ? 'Guardando…' : 'Guardar clase'}</Text>
-              </Pressable>
-            </View>
-          </ScrollView>
-        </View>
-      </View>
-    </Modal>
+          ) : null}
+          {error ? (
+            <Text accessibilityRole="alert" style={styles.error}>
+              {error}
+            </Text>
+          ) : null}
+          <View style={styles.actions}>
+            <Pressable
+              accessibilityRole="button"
+              disabled={pending}
+              onPress={requestClose}
+              style={[styles.button, pending && styles.disabled]}
+            >
+              <Text style={styles.buttonText}>Cancelar</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ disabled: pending, busy: pending }}
+              disabled={pending}
+              onPress={save}
+              style={[styles.button, styles.primary, pending && styles.disabled]}
+            >
+              <Text style={styles.primaryText}>{pending ? 'Guardando…' : 'Guardar clase'}</Text>
+            </Pressable>
+          </View>
+        </ScrollView>
+      )}
+    </FormModal>
   );
 }
 
 export const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(26, 26, 29, 0.4)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 16
-  },
-  card: {
-    width: '100%',
-    maxWidth: 660,
-    maxHeight: '90%',
-    borderRadius: 12,
-    backgroundColor: colors.card
-  },
   content: { padding: 24 },
   title: { color: colors.textPrimary, fontSize: 24, fontWeight: '700' },
   subtitle: { color: colors.textSecondary, fontSize: 14, marginTop: 6, lineHeight: 21 },

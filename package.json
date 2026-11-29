@@ -17,6 +17,7 @@
     "android": "npm run android -w @school-controller/app",
     "ios": "npm run ios -w @school-controller/app",
     "build": "turbo build",
+    "start": "npm run prisma:deploy -w @school-controller/api && npm run start -w @school-controller/api",
     "lint": "turbo lint",
     "test": "turbo test",
     "typecheck": "turbo typecheck",
@@ -68,5 +69,9 @@
     "prisma@7.10.0": true,
     "@prisma/engines@7.10.0": true,
     "fsevents": false
+  },
+  "dependencies": {
+    "@neon/config": "^1.14.8",
+    "@neon/env": "^2.1.11"
   }
 }

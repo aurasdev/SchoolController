@@ -1,7 +1,8 @@
 import type { AcademicData } from '@school-controller/shared';
 import { useRef, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { FormModal } from '@/features/admin-dashboard/components/FormModal';
 import { dashboardColors as colors } from '@/features/admin-dashboard/tokens';
 import { styles } from '@/features/classes/components/ClassEditor';
 import { CsvFilePicker } from '@/features/classes/components/CsvFilePicker';
@@ -20,9 +21,6 @@ export function CsvImport({ data, onClose, onImport }: Props) {
   const [pending, setPending] = useState(false);
   const [showCatalog, setShowCatalog] = useState(false);
   const submitting = useRef(false);
-  const close = () => {
-    if (!submitting.current) onClose();
-  };
   const submit = async () => {
     if (submitting.current) return;
     try {
@@ -39,94 +37,86 @@ export function CsvImport({ data, onClose, onImport }: Props) {
     }
   };
   return (
-    <Modal transparent animationType="fade" onRequestClose={close}>
-      <View style={styles.backdrop}>
-        <View
-          accessibilityViewIsModal
-          role="dialog"
-          aria-modal
-          accessibilityLabel="Import CSV"
-          style={styles.card}
-        >
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
-            <Text accessibilityRole="header" style={styles.title}>
-              Import CSV
+    <FormModal busy={pending} dirty={csv.trim() !== ''} label="Importar CSV" onClose={onClose}>
+      {(requestClose) => (
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
+          <Text accessibilityRole="header" style={styles.title}>
+            Importar CSV
+          </Text>
+          <Text style={styles.subtitle}>
+            Pega el CSV con los encabezados siguientes y los códigos del catálogo. Usa días de
+            MONDAY a SUNDAY, horas HH:MM y estado Active o Pending. Máximo 100 clases.
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded: showCatalog }}
+            onPress={() => setShowCatalog((value) => !value)}
+            style={localStyles.catalogButton}
+          >
+            <Text style={localStyles.catalogButtonText}>
+              {showCatalog ? 'Ocultar códigos disponibles' : 'Ver códigos disponibles'}
             </Text>
-            <Text style={styles.subtitle}>
-              Pega el CSV con los encabezados siguientes y los códigos del catálogo. Usa días de
-              MONDAY a SUNDAY, horas HH:MM y estado Active o Pending. Máximo 100 clases.
+          </Pressable>
+          {showCatalog ? (
+            <ScrollView nestedScrollEnabled style={localStyles.catalog}>
+              <Text selectable style={localStyles.example}>
+                Materias: {data.subjects.map((item) => `${item.code} (${item.name})`).join(', ')}
+                {'\n'}Docentes:{' '}
+                {data.teachers.map((item) => `${item.employeeId} (${item.name})`).join(', ')}
+                {'\n'}Grupos: {data.groups.map((item) => item.code).join(', ')}
+                {'\n'}Aulas: {data.classrooms.map((item) => item.code).join(', ')}
+                {'\n'}Horarios: {data.schedules.map((item) => item.name).join(', ')}
+              </Text>
+            </ScrollView>
+          ) : null}
+          <Text selectable style={localStyles.example}>
+            {csvHeader}
+          </Text>
+          <CsvFilePicker
+            onError={setError}
+            onRead={(source) => {
+              setCsv(source);
+              setError('');
+            }}
+          />
+          <TextInput
+            accessibilityLabel="CSV content"
+            autoFocus
+            multiline
+            editable={!pending}
+            value={csv}
+            onChangeText={setCsv}
+            placeholder={csvHeader}
+            placeholderTextColor={colors.textSecondary}
+            style={localStyles.input}
+          />
+          {error ? (
+            <Text accessibilityRole="alert" style={styles.error}>
+              {error}
             </Text>
+          ) : null}
+          <View style={styles.actions}>
             <Pressable
               accessibilityRole="button"
-              accessibilityState={{ expanded: showCatalog }}
-              onPress={() => setShowCatalog((value) => !value)}
-              style={localStyles.catalogButton}
+              disabled={pending}
+              onPress={requestClose}
+              style={[styles.button, pending && styles.disabled]}
             >
-              <Text style={localStyles.catalogButtonText}>
-                {showCatalog ? 'Ocultar códigos disponibles' : 'Ver códigos disponibles'}
-              </Text>
+              <Text style={styles.buttonText}>Cancelar</Text>
             </Pressable>
-            {showCatalog ? (
-              <ScrollView nestedScrollEnabled style={localStyles.catalog}>
-                <Text selectable style={localStyles.example}>
-                  Materias: {data.subjects.map((item) => `${item.code} (${item.name})`).join(', ')}
-                  {'\n'}Docentes:{' '}
-                  {data.teachers.map((item) => `${item.employeeId} (${item.name})`).join(', ')}
-                  {'\n'}Grupos: {data.groups.map((item) => item.code).join(', ')}
-                  {'\n'}Aulas: {data.classrooms.map((item) => item.code).join(', ')}
-                  {'\n'}Horarios: {data.schedules.map((item) => item.name).join(', ')}
-                </Text>
-              </ScrollView>
-            ) : null}
-            <Text selectable style={localStyles.example}>
-              {csvHeader}
-            </Text>
-            <CsvFilePicker
-              onError={setError}
-              onRead={(source) => {
-                setCsv(source);
-                setError('');
-              }}
-            />
-            <TextInput
-              accessibilityLabel="CSV content"
-              autoFocus
-              multiline
-              editable={!pending}
-              value={csv}
-              onChangeText={setCsv}
-              placeholder={csvHeader}
-              placeholderTextColor={colors.textSecondary}
-              style={localStyles.input}
-            />
-            {error ? (
-              <Text accessibilityRole="alert" style={styles.error}>
-                {error}
-              </Text>
-            ) : null}
-            <View style={styles.actions}>
-              <Pressable
-                accessibilityRole="button"
-                disabled={pending}
-                onPress={close}
-                style={[styles.button, pending && styles.disabled]}
-              >
-                <Text style={styles.buttonText}>Cancel</Text>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityState={{ busy: pending, disabled: pending }}
-                disabled={pending}
-                onPress={submit}
-                style={[styles.button, styles.primary, pending && styles.disabled]}
-              >
-                <Text style={styles.primaryText}>{pending ? 'Importando…' : 'Import Classes'}</Text>
-              </Pressable>
-            </View>
-          </ScrollView>
-        </View>
-      </View>
-    </Modal>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ busy: pending, disabled: pending }}
+              disabled={pending}
+              onPress={submit}
+              style={[styles.button, styles.primary, pending && styles.disabled]}
+            >
+              <Text style={styles.primaryText}>{pending ? 'Importando…' : 'Importar clases'}</Text>
+            </Pressable>
+          </View>
+        </ScrollView>
+      )}
+    </FormModal>
   );
 }
 

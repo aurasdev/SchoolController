@@ -54,7 +54,8 @@ const styles = StyleSheet.create({
     flex: 1
   },
   compactColumn: {
-    width: '48%'
+    flexBasis: '45%',
+    flexGrow: 1
   },
   compactGrid: {
     flexWrap: 'wrap'

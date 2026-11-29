@@ -38,7 +38,8 @@ function setup(role: UserRole = 'ADMIN') {
     saveSettings: vi.fn().mockResolvedValue({ id: 'settings' }),
     importStudyPlan: vi.fn().mockResolvedValue({ id }),
     assignGroupPlan: vi.fn().mockResolvedValue({ id }),
-    saveSubjectTeachers: vi.fn().mockResolvedValue({ id })
+    saveSubjectTeachers: vi.fn().mockResolvedValue({ id }),
+    saveSubjectHours: vi.fn().mockResolvedValue({ id })
   };
   const auth: AuthService = {
     login: vi.fn(),

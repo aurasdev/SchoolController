@@ -1,0 +1,21 @@
+# One free web service that serves the API and the built web client. The database lives outside
+# Render (Neon) because Render's free PostgreSQL expires after 30 days. See docs/deploy.md.
+services:
+  - type: web
+    name: school-controller
+    runtime: node
+    plan: free
+    # The empty EXPO_PUBLIC_API_URL makes the web client call the API on its own origin.
+    buildCommand: npm ci --include=dev && npm run db:generate && EXPO_PUBLIC_API_URL= npm run build
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: '24'
+      - key: NODE_ENV
+        value: production
+      # Neon gives two connection strings: pooled for the app, direct for the migrations.
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_URL_UNPOOLED
+        sync: false

@@ -4,11 +4,13 @@ import {
   SafeAreaView,
   ScrollView,
   StyleSheet,
+  Text,
   useWindowDimensions,
   View
 } from 'react-native';
 
 import { BrandPanel } from '@/features/login/components/BrandPanel';
+import { loginCopy } from '@/features/login/content';
 import { LoginCard } from '@/features/login/components/LoginCard';
 import { MobileLoginForm } from '@/features/login/components/MobileLoginForm';
 import { loginBreakpoints, loginColors } from '@/features/login/tokens';
@@ -24,9 +26,13 @@ export function LoginScreen({ onAuthenticated }: LoginScreenProps) {
   const isDesktop = width >= loginBreakpoints.desktop;
   const loginForm = useLoginForm({ onAuthenticated });
 
+  // The page is public and carries a university name: say plainly that it is a school project.
+  const notice = <Text style={styles.notice}>{loginCopy.demoNotice}</Text>;
+
   if (isDesktop) {
     return (
       <SafeAreaView style={styles.screen}>
+        {notice}
         <View style={styles.desktopShell}>
           <BrandPanel />
           <View style={styles.desktopFormSide}>
@@ -43,6 +49,7 @@ export function LoginScreen({ onAuthenticated }: LoginScreenProps) {
 
   return (
     <SafeAreaView style={styles.screen}>
+      {notice}
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={styles.mobileKeyboardView}
@@ -63,6 +70,15 @@ export function LoginScreen({ onAuthenticated }: LoginScreenProps) {
 }
 
 const styles = StyleSheet.create({
+  notice: {
+    backgroundColor: '#fff2c7',
+    color: '#6b3b00',
+    fontSize: 13,
+    fontWeight: '700',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    textAlign: 'center'
+  },
   desktopFormSide: {
     alignItems: 'center',
     flex: 0.92,

@@ -146,6 +146,7 @@ export function AdminDashboardScreen({ onSignOut, user }: AdminDashboardScreenPr
                 onAssignPlan={academic.assignGroupPlan}
                 onImportPlan={academic.importStudyPlan}
                 onSave={academic.saveSettings}
+                onSaveSubjectHours={academic.saveSubjectHours}
                 onSaveSubjectTeachers={academic.saveSubjectTeachers}
               />
             ) : null}

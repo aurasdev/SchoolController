@@ -1,8 +1,9 @@
 import type { Department, Teacher, TeacherInput } from '@school-controller/shared';
 import { useRef, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { AddClassFormField } from '@/features/admin-dashboard/components/AddClassFormField';
+import { FormModal } from '@/features/admin-dashboard/components/FormModal';
 import { dashboardColors as colors } from '@/features/admin-dashboard/tokens';
 import { SelectField } from '@/features/classrooms/components/SelectField';
 import { teacherStatusOptions } from '@/features/teachers/content';
@@ -22,14 +23,13 @@ export function TeacherEditor({ teacher, teachers, departments, onClose, onSave 
     departmentId: teacher?.departmentId ?? '',
     status: teacher?.status ?? 'Activo'
   });
+  const [initial] = useState(input);
+  const dirty = JSON.stringify(input) !== JSON.stringify(initial);
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
   const submitting = useRef(false);
   const setField = <K extends keyof TeacherInput>(key: K, value: TeacherInput[K]) => {
     if (!submitting.current) setInput((current) => ({ ...current, [key]: value }));
-  };
-  const close = () => {
-    if (!submitting.current) onClose();
   };
   const save = async () => {
     if (submitting.current) return;
@@ -60,114 +60,97 @@ export function TeacherEditor({ teacher, teachers, departments, onClose, onSave 
     }
   };
   return (
-    <Modal transparent animationType="fade" onRequestClose={close}>
-      <View style={styles.backdrop}>
-        <View
-          accessibilityViewIsModal
-          role="dialog"
-          aria-modal
-          accessibilityLabel={teacher ? 'Editar docente' : 'Nuevo docente'}
-          style={styles.card}
-        >
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
-            <Text accessibilityRole="header" style={styles.title}>
-              {teacher ? 'Editar docente' : 'Nuevo docente'}
-            </Text>
-            <Text style={styles.subtitle}>Completa los datos del docente y su departamento.</Text>
-            <View style={styles.grid}>
-              <AddClassFormField
-                label="ID Empleado"
-                placeholder="EMP-064"
-                value={input.employeeId}
-                onChangeText={(value) => setField('employeeId', value)}
-                onSubmit={save}
-              />
-              <AddClassFormField
-                label="Nombre"
-                placeholder="Nombre completo"
-                value={input.name}
-                onChangeText={(value) => setField('name', value)}
-                onSubmit={save}
-              />
-              <SelectField
-                label="Carrera / Depto"
-                value={input.departmentId}
-                placeholder="Selecciona un departamento"
-                onChange={(value) => setField('departmentId', value)}
-                options={departments.map((value) => ({ label: value.name, value: value.id }))}
-                style={styles.status}
-              />
-              <SelectField
-                label="Estado laboral"
-                value={input.status}
-                onChange={(value) => setField('status', value)}
-                options={teacherStatusOptions}
-                style={styles.status}
-              />
-            </View>
+    <FormModal
+      busy={pending}
+      dirty={dirty}
+      label={teacher ? 'Editar docente' : 'Nuevo docente'}
+      onClose={onClose}
+    >
+      {(requestClose) => (
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
+          <Text accessibilityRole="header" style={styles.title}>
+            {teacher ? 'Editar docente' : 'Nuevo docente'}
+          </Text>
+          <Text style={styles.subtitle}>Completa los datos del docente y su departamento.</Text>
+          <View style={styles.grid}>
+            <AddClassFormField
+              label="ID Empleado"
+              placeholder="EMP-064"
+              value={input.employeeId}
+              onChangeText={(value) => setField('employeeId', value)}
+              onSubmit={save}
+            />
+            <AddClassFormField
+              label="Nombre"
+              placeholder="Nombre completo"
+              value={input.name}
+              onChangeText={(value) => setField('name', value)}
+              onSubmit={save}
+            />
+            <SelectField
+              label="Carrera / Depto"
+              value={input.departmentId}
+              placeholder="Selecciona un departamento"
+              onChange={(value) => setField('departmentId', value)}
+              options={departments.map((value) => ({ label: value.name, value: value.id }))}
+              style={styles.status}
+            />
+            <SelectField
+              label="Estado laboral"
+              value={input.status}
+              onChange={(value) => setField('status', value)}
+              options={teacherStatusOptions}
+              style={styles.status}
+            />
+          </View>
+          <Text style={styles.subtitle}>
+            Las materias y horas semanales se calculan a partir de las clases asignadas.
+          </Text>
+          {teacher ? (
             <Text style={styles.subtitle}>
-              Las materias y horas semanales se calculan a partir de las clases asignadas.
+              {teacher.subjects} materias · {teacher.weeklyHours} horas por semana
             </Text>
-            {teacher ? (
-              <Text style={styles.subtitle}>
-                {teacher.subjects} materias · {teacher.weeklyHours} horas por semana
-              </Text>
-            ) : null}
-            {error ? (
-              <Text accessibilityRole="alert" style={styles.error}>
-                {error}
-              </Text>
-            ) : null}
-            <View style={styles.actions}>
-              <Pressable
-                accessibilityRole="button"
-                disabled={pending}
-                onPress={close}
-                style={({ pressed }) => [
-                  styles.button,
-                  pending && styles.disabled,
-                  pressed && styles.pressed
-                ]}
-              >
-                <Text style={styles.buttonText}>Cancelar</Text>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityState={{ busy: pending, disabled: pending }}
-                disabled={pending}
-                onPress={save}
-                style={({ pressed }) => [
-                  styles.button,
-                  styles.primary,
-                  pending && styles.disabled,
-                  pressed && styles.pressed
-                ]}
-              >
-                <Text style={styles.primaryText}>{pending ? 'Guardando…' : 'Guardar docente'}</Text>
-              </Pressable>
-            </View>
-          </ScrollView>
-        </View>
-      </View>
-    </Modal>
+          ) : null}
+          {error ? (
+            <Text accessibilityRole="alert" style={styles.error}>
+              {error}
+            </Text>
+          ) : null}
+          <View style={styles.actions}>
+            <Pressable
+              accessibilityRole="button"
+              disabled={pending}
+              onPress={requestClose}
+              style={({ pressed }) => [
+                styles.button,
+                pending && styles.disabled,
+                pressed && styles.pressed
+              ]}
+            >
+              <Text style={styles.buttonText}>Cancelar</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ busy: pending, disabled: pending }}
+              disabled={pending}
+              onPress={save}
+              style={({ pressed }) => [
+                styles.button,
+                styles.primary,
+                pending && styles.disabled,
+                pressed && styles.pressed
+              ]}
+            >
+              <Text style={styles.primaryText}>{pending ? 'Guardando…' : 'Guardar docente'}</Text>
+            </Pressable>
+          </View>
+        </ScrollView>
+      )}
+    </FormModal>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(26, 26, 29, 0.4)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 16
-  },
-  card: {
-    width: '100%',
-    maxWidth: 660,
-    maxHeight: '90%',
-    backgroundColor: colors.card,
-    borderRadius: 12
-  },
   content: { padding: 24 },
   title: { color: colors.textPrimary, fontSize: 24, fontWeight: '700' },
   subtitle: { color: colors.textSecondary, fontSize: 14, lineHeight: 20, marginTop: 6 },

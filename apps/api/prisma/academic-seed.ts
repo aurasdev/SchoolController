@@ -44,7 +44,7 @@ async function validateAcademicPeriod(client: Prisma.TransactionClient, academic
     for (const resource of [
       `teacher-${assignment.teacherId}`,
       `group-${assignment.groupId}`,
-      `classroom-${assignment.classroomId}`
+      ...(assignment.classroom.type === 'virtual' ? [] : [`classroom-${assignment.classroomId}`])
     ]) {
       const key = `${resource}:${assignment.dayOfWeek}`;
       const intervals = occupied.get(key) ?? [];
@@ -59,8 +59,15 @@ async function validateAcademicPeriod(client: Prisma.TransactionClient, academic
 
 export async function seedAcademicData(client: PrismaClient) {
   const data = buildAcademicSeedData();
-  // These accounts have no published shared password. A later enrollment/reset flow can issue individual credentials.
-  const passwordHash = await passwordHasher.hash(randomBytes(48).toString('base64url'));
+  // Demo teachers and students share one password so they can sign in during a demo. Production
+  // seeds only set it when SEED_DEMO_PASSWORD is given; otherwise the accounts get an unknown password.
+  const demoPassword =
+    process.env.SEED_DEMO_PASSWORD ??
+    (process.env.NODE_ENV === 'production' ? undefined : 'Escuela2026');
+  const passwordHash = await passwordHasher.hash(
+    demoPassword ?? randomBytes(48).toString('base64url')
+  );
+  const credentialUpdate = demoPassword ? { passwordHash } : {};
   return client.$transaction(
     async (transaction) => {
       await transaction.$executeRaw`SELECT pg_advisory_xact_lock(27531, 1)`;
@@ -111,7 +118,7 @@ export async function seedAcademicData(client: PrismaClient) {
             roleId: teacherRole.id,
             isActive: teacher.employmentStatus === 'Activo'
           },
-          update: {}
+          update: credentialUpdate
         });
         const record = await transaction.teacher.upsert({
           where: { employeeNumber: teacher.employeeNumber },
@@ -152,7 +159,7 @@ export async function seedAcademicData(client: PrismaClient) {
             roleId: studentRole.id,
             isActive: student.isActive
           },
-          update: {}
+          update: credentialUpdate
         });
         const groupId = groupIds.get(student.groupCode);
         if (!groupId) throw new Error(`Unknown student group ${student.groupCode}.`);
@@ -170,17 +177,12 @@ export async function seedAcademicData(client: PrismaClient) {
             code: subject.code,
             name: subject.name,
             description: subject.description,
+            weeklyBlocks: subject.weeklyBlocks,
             departmentId: departmentId(subject.departmentCode)
           },
           update: {}
         });
         subjectIds.set(subject.code, record.id);
-      }
-      if (!(await transaction.studyPlan.count())) {
-        // First run with study plans: retire the earlier seeded timetable, which mixed semesters.
-        await transaction.scheduleAssignment.deleteMany({
-          where: { id: { in: data.legacyMeetingIds } }
-        });
       }
       for (const plan of data.studyPlans) {
         const planDepartmentId = departmentId(plan.departmentCode);
@@ -189,12 +191,31 @@ export async function seedAcademicData(client: PrismaClient) {
           create: { departmentId: planDepartmentId, year: plan.year, name: plan.name },
           update: {}
         });
+        const blockIds = new Map<string, string>();
         for (const entry of plan.entries) {
           const subjectId = subjectIds.get(entry.subjectCode);
           if (!subjectId) throw new Error(`Unknown plan subject ${entry.subjectCode}.`);
+          let electiveBlockId: string | null = null;
+          if (entry.block) {
+            electiveBlockId =
+              blockIds.get(entry.block) ??
+              (
+                await transaction.electiveBlock.upsert({
+                  where: { studyPlanId_name: { studyPlanId: record.id, name: entry.block } },
+                  create: { studyPlanId: record.id, name: entry.block, semester: entry.semester },
+                  update: {}
+                })
+              ).id;
+            blockIds.set(entry.block, electiveBlockId);
+          }
           await transaction.studyPlanSubject.upsert({
             where: { studyPlanId_subjectId: { studyPlanId: record.id, subjectId } },
-            create: { studyPlanId: record.id, subjectId, semester: entry.semester },
+            create: {
+              studyPlanId: record.id,
+              subjectId,
+              semester: entry.semester,
+              electiveBlockId
+            },
             update: {}
           });
         }
@@ -254,7 +275,7 @@ export async function seedAcademicData(client: PrismaClient) {
           createdAt: new Date('2026-10-27T15:30:00.000Z')
         },
         {
-          title: 'Directorio de alumnos actualizado: 24 grupos inscritos',
+          title: `Directorio de alumnos actualizado: ${data.groups.length} grupos inscritos`,
           createdAt: new Date('2026-10-27T14:45:00.000Z')
         },
         {
@@ -266,7 +287,7 @@ export async function seedAcademicData(client: PrismaClient) {
           createdAt: new Date('2026-10-26T17:20:00.000Z')
         },
         {
-          title: 'Mantenimiento programado en aula B-204 y taller TI-01',
+          title: 'Mantenimiento programado en el aula B-110',
           createdAt: new Date('2026-10-23T18:00:00.000Z')
         }
       ];
@@ -294,7 +315,8 @@ export async function seedAcademicData(client: PrismaClient) {
         validation: 'Sin cruces de docente, grupo o aula; capacidades y relaciones correctas.'
       };
     },
-    { maxWait: 10_000, timeout: 120_000 }
+    // Thousands of upserts: seeding a hosted database over the internet takes several minutes.
+    { maxWait: 10_000, timeout: 900_000 }
   );
 }
 

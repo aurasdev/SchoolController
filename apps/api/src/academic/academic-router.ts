@@ -13,6 +13,7 @@ import {
   settingsSchema,
   studentSchema,
   studyPlanImportSchema,
+  subjectHoursSchema,
   subjectTeachersSchema,
   teacherSchema
 } from './academic-validation.js';
@@ -39,6 +40,12 @@ export function createAcademicRouter(service: AcademicService, authService: Auth
     const { teacherIds } = parseInput(subjectTeachersSchema, request.body);
     response.json(
       await service.saveSubjectTeachers(parseInput(idSchema, request.params.id), teacherIds)
+    );
+  });
+  router.patch('/subjects/:id/hours', async (request, response) => {
+    const { weeklyBlocks } = parseInput(subjectHoursSchema, request.body);
+    response.json(
+      await service.saveSubjectHours(parseInput(idSchema, request.params.id), weeklyBlocks)
     );
   });
   router.post('/teachers', async (request, response) => {

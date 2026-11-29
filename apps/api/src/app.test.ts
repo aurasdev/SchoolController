@@ -1,3 +1,7 @@
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
 import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -8,6 +12,16 @@ function createDatabaseMock(checkConnection = vi.fn().mockResolvedValue(undefine
 }
 
 describe('School Controller API', () => {
+  it('serves the built web client next to the API when a directory is given', async () => {
+    const webDirectory = mkdtempSync(join(tmpdir(), 'web-'));
+    writeFileSync(join(webDirectory, 'index.html'), '<title>School Controller</title>');
+    const app = createApp({ database: createDatabaseMock(), webDirectory });
+
+    expect((await request(app).get('/')).text).toContain('School Controller');
+    expect((await request(app).get('/health')).body.status).toBe('ok');
+    expect((await request(app).get('/missing')).status).toBe(404);
+  });
+
   it('reports that the API and database are healthy', async () => {
     const database = createDatabaseMock();
     const response = await request(createApp({ database })).get('/health');

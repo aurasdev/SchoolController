@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 
 import { Prisma, type PrismaClient } from '@prisma/client';
 import type {
+  AcademicClass,
   AcademicData,
   ClassInput,
   ClassroomInput,
@@ -14,6 +15,7 @@ import type {
 import { passwordHasher } from '../auth/password-hasher.js';
 import { AppError } from '../errors/app-error.js';
 import { timeAsDate, timeAsString } from './academic-validation.js';
+import { type ClassSlot, rankElectiveOptions } from './elective-rules.js';
 import { planWarning } from './plan-rules.js';
 import { defaultShiftSettings, shiftWarning } from './shift-rules.js';
 
@@ -28,6 +30,45 @@ const days = {
   SUNDAY: 'Dom'
 };
 const duration = (start: Date, end: Date) => (end.getTime() - start.getTime()) / 3_600_000;
+
+/** Relations needed to describe a scheduled class to the UI. */
+export const classInclude = {
+  subject: { include: { department: true } },
+  teacher: { include: { user: true } },
+  group: {
+    include: { _count: { select: { students: { where: { user: { isActive: true } } } } } }
+  },
+  classroom: true,
+  academicPeriod: true
+} satisfies Prisma.ScheduleAssignmentInclude;
+
+export function toAcademicClass(
+  entry: Prisma.ScheduleAssignmentGetPayload<{ include: typeof classInclude }>
+): AcademicClass {
+  const teacherName = entry.teacher.displayName || fullName(entry.teacher.user);
+  return {
+    id: entry.id,
+    subjectId: entry.subjectId,
+    teacherId: entry.teacherId,
+    groupId: entry.groupId,
+    classroomId: entry.classroomId,
+    scheduleId: entry.scheduleId,
+    dayOfWeek: entry.dayOfWeek,
+    startTime: timeAsString(entry.startTime),
+    endTime: timeAsString(entry.endTime),
+    status: entry.status === 'Pending' ? 'Pending' : 'Active',
+    name: entry.subject.name,
+    department: entry.subject.department?.name ?? 'Formación general',
+    teacher: teacherName,
+    initials: initials(teacherName),
+    schedule: `${days[entry.dayOfWeek]} ${timeAsString(entry.startTime)}–${timeAsString(entry.endTime)}`,
+    students: entry.group._count.students,
+    room: entry.classroom.code,
+    group: entry.group.code,
+    academicPeriodId: entry.academicPeriodId,
+    online: entry.classroom.type === 'virtual'
+  };
+}
 const notFound = (label: string) => new AppError(404, 'NOT_FOUND', `${label} no existe.`);
 const conflict = (message: string) => new AppError(409, 'ACADEMIC_CONFLICT', message);
 
@@ -169,7 +210,8 @@ export async function validateClass(tx: Transaction, input: ClassInput, existing
       OR: [
         { teacherId: input.teacherId },
         { groupId: input.groupId },
-        { classroomId: input.classroomId }
+        // The online room holds any number of classes at once.
+        ...(classroom.type === 'virtual' ? [] : [{ classroomId: input.classroomId }])
       ]
     },
     include: { subject: true, classroom: true, group: true }
@@ -206,12 +248,30 @@ export async function validateClass(tx: Transaction, input: ClassInput, existing
         planSemester: plan.subjects[0]?.semester
       })
     : null;
+  const sameSubject = await tx.scheduleAssignment.findMany({
+    where: {
+      ...(existingId ? { id: { not: existingId } } : {}),
+      academicPeriodId: schedule.academicPeriodId,
+      groupId: input.groupId,
+      subjectId: input.subjectId
+    },
+    select: { startTime: true, endTime: true }
+  });
+  const weekly = sameSubject.reduce(
+    (sum, entry) => sum + duration(entry.startTime, entry.endTime),
+    duration(startTime, endTime)
+  );
+  const allowed = (subject.weeklyBlocks ?? 0) * 1.5;
+  const hoursIssue =
+    allowed && weekly > allowed
+      ? `El grupo ${group.code} queda con ${weekly} h a la semana y la materia pide ${allowed} h.`
+      : null;
   return {
     academicPeriodId: schedule.academicPeriodId,
     startTime,
     endTime,
     subjectName: subject.name,
-    warnings: [shift, planIssue]
+    warnings: [shift, planIssue, hoursIssue]
       .filter((message): message is string => message !== null)
       .map((message) => `${subject.name}: ${message}`)
   };
@@ -249,17 +309,7 @@ export function createAcademicService(client: PrismaClient) {
             tx.academicPeriod.findMany({ orderBy: { startsOn: 'desc' } }),
             tx.schedule.findMany({ orderBy: { name: 'asc' } }),
             tx.scheduleAssignment.findMany({
-              include: {
-                subject: { include: { department: true } },
-                teacher: { include: { user: true } },
-                group: {
-                  include: {
-                    _count: { select: { students: { where: { user: { isActive: true } } } } }
-                  }
-                },
-                classroom: true,
-                academicPeriod: true
-              },
+              include: classInclude,
               orderBy: [{ subject: { name: 'asc' } }, { dayOfWeek: 'asc' }, { startTime: 'asc' }]
             }),
             tx.classroom.findMany({ orderBy: { code: 'asc' } }),
@@ -276,8 +326,25 @@ export function createAcademicService(client: PrismaClient) {
           const currentAssignments = assignments.filter((entry) => entry.academicPeriod.isActive);
           const settings = await readSettings(tx);
           const studyPlans = await tx.studyPlan.findMany({
-            include: { subjects: true, _count: { select: { groups: true } } },
+            include: {
+              subjects: true,
+              electiveBlocks: { orderBy: [{ semester: 'asc' }, { name: 'asc' }] },
+              _count: { select: { groups: true } }
+            },
             orderBy: [{ year: 'desc' }, { name: 'asc' }]
+          });
+          const slots: ClassSlot[] = currentAssignments.map((entry) => {
+            const start = timeAsString(entry.startTime);
+            const end = timeAsString(entry.endTime);
+            const teacherName = entry.teacher.displayName || fullName(entry.teacher.user);
+            return {
+              groupId: entry.groupId,
+              subjectId: entry.subjectId,
+              day: entry.dayOfWeek,
+              start,
+              end,
+              label: `${days[entry.dayOfWeek]} ${start}–${end} · ${teacherName} · ${entry.classroom.code}`
+            };
           });
           return {
             settings,
@@ -287,14 +354,37 @@ export function createAcademicService(client: PrismaClient) {
               year: plan.year,
               name: plan.name,
               groups: plan._count.groups,
-              subjects: plan.subjects.map(({ subjectId, semester }) => ({ subjectId, semester }))
+              subjects: plan.subjects.map(({ subjectId, semester, electiveBlockId }) => ({
+                subjectId,
+                semester,
+                blockId: electiveBlockId
+              })),
+              blocks: plan.electiveBlocks.map((block) => ({
+                id: block.id,
+                name: block.name,
+                semester: block.semester,
+                options: rankElectiveOptions({
+                  optionSubjectIds: plan.subjects
+                    .filter((entry) => entry.electiveBlockId === block.id)
+                    .map((entry) => entry.subjectId),
+                  targetGroupIds: groups
+                    .filter(
+                      (group) => group.studyPlanId === plan.id && group.semester === block.semester
+                    )
+                    .map((group) => group.id),
+                  slots,
+                  settings,
+                  semester: block.semester
+                })
+              }))
             })),
             departments: departments.map(({ id, code, name }) => ({ id, code, name })),
-            subjects: subjects.map(({ id, code, name, departmentId, teachers }) => ({
+            subjects: subjects.map(({ id, code, name, departmentId, teachers, weeklyBlocks }) => ({
               id,
               code,
               name,
               departmentId,
+              weeklyBlocks,
               teacherIds: teachers.map((entry) => entry.teacherId)
             })),
             groups: groups.map((group) => ({
@@ -320,30 +410,7 @@ export function createAcademicService(client: PrismaClient) {
               name,
               academicPeriodId
             })),
-            classes: assignments.map((entry) => {
-              const teacherName = entry.teacher.displayName || fullName(entry.teacher.user);
-              return {
-                id: entry.id,
-                subjectId: entry.subjectId,
-                teacherId: entry.teacherId,
-                groupId: entry.groupId,
-                classroomId: entry.classroomId,
-                scheduleId: entry.scheduleId,
-                dayOfWeek: entry.dayOfWeek,
-                startTime: timeAsString(entry.startTime),
-                endTime: timeAsString(entry.endTime),
-                status: entry.status === 'Pending' ? 'Pending' : 'Active',
-                name: entry.subject.name,
-                department: entry.subject.department?.name ?? 'Formación general',
-                teacher: teacherName,
-                initials: initials(teacherName),
-                schedule: `${days[entry.dayOfWeek]} ${timeAsString(entry.startTime)}–${timeAsString(entry.endTime)}`,
-                students: entry.group._count.students,
-                room: entry.classroom.code,
-                group: entry.group.code,
-                academicPeriodId: entry.academicPeriodId
-              };
-            }),
+            classes: assignments.map(toAcademicClass),
             classrooms: classrooms.map((room) => ({
               id: room.id,
               code: room.code,
@@ -355,7 +422,10 @@ export function createAcademicService(client: PrismaClient) {
                   ? room.status
                   : 'available',
               type:
-                room.type === 'workshop' || room.type === 'laboratory' || room.type === 'auditorium'
+                room.type === 'workshop' ||
+                room.type === 'laboratory' ||
+                room.type === 'auditorium' ||
+                room.type === 'virtual'
                   ? room.type
                   : 'standard',
               weeklyOccupancy: Math.min(
@@ -547,6 +617,10 @@ export function createAcademicService(client: PrismaClient) {
               }
             }
           });
+          // Classes copy whether their room is online, so that cannot change under them.
+          const current = await tx.classroom.findUnique({ where: { id } });
+          if (sessions.length && (current?.type === 'virtual') !== (input.type === 'virtual'))
+            throw conflict('Reasigna las clases del aula antes de cambiar si es en línea.');
           if (input.status !== 'available' && sessions.length)
             throw conflict('Reasigna las clases del aula antes de cambiar su disponibilidad.');
           if (sessions.some((session) => session.group._count.students > input.capacity))
@@ -572,7 +646,7 @@ export function createAcademicService(client: PrismaClient) {
       return write(client, async (tx) => {
         const department = await tx.department.findUnique({ where: { id: input.departmentId } });
         if (!department) throw notFound('La carrera');
-        const entries: { subjectId: string; semester: number }[] = [];
+        const entries: { subjectId: string; semester: number; block?: string }[] = [];
         for (const item of input.subjects) {
           const code = item.code.toUpperCase();
           const existing = await tx.subject.findUnique({ where: { code } });
@@ -583,7 +657,7 @@ export function createAcademicService(client: PrismaClient) {
             (await tx.subject.create({
               data: { code, name: item.name, departmentId: department.id }
             }));
-          entries.push({ subjectId: subject.id, semester: item.semester });
+          entries.push({ subjectId: subject.id, semester: item.semester, block: item.block });
         }
         const plan = await tx.studyPlan.upsert({
           where: { departmentId_year: { departmentId: department.id, year: input.year } },
@@ -591,8 +665,23 @@ export function createAcademicService(client: PrismaClient) {
           update: { name: input.name }
         });
         await tx.studyPlanSubject.deleteMany({ where: { studyPlanId: plan.id } });
+        await tx.electiveBlock.deleteMany({ where: { studyPlanId: plan.id } });
+        const blockIds = new Map<string, string>();
+        for (const { block, semester } of entries) {
+          const key = block?.toLowerCase();
+          if (!block || !key || blockIds.has(key)) continue;
+          const created = await tx.electiveBlock.create({
+            data: { studyPlanId: plan.id, name: block, semester }
+          });
+          blockIds.set(key, created.id);
+        }
         await tx.studyPlanSubject.createMany({
-          data: entries.map((entry) => ({ ...entry, studyPlanId: plan.id }))
+          data: entries.map(({ subjectId, semester, block }) => ({
+            subjectId,
+            semester,
+            studyPlanId: plan.id,
+            electiveBlockId: block ? (blockIds.get(block.toLowerCase()) ?? null) : null
+          }))
         });
         await recordActivity(
           tx,
@@ -649,6 +738,19 @@ export function createAcademicService(client: PrismaClient) {
           teacherIds.length
             ? `Se actualizaron los docentes habilitados para ${subject.name}.`
             : `${subject.name} quedó abierta a cualquier docente de la carrera.`
+        );
+        return { id: subject.id };
+      });
+    },
+
+    async saveSubjectHours(subjectId: string, weeklyBlocks: number) {
+      return write(client, async (tx) => {
+        const subject = await tx.subject.findUnique({ where: { id: subjectId } });
+        if (!subject) throw notFound('La materia');
+        await tx.subject.update({ where: { id: subjectId }, data: { weeklyBlocks } });
+        await recordActivity(
+          tx,
+          `${subject.name} quedó con ${weeklyBlocks * 1.5} horas por semana.`
         );
         return { id: subject.id };
       });
