@@ -7,6 +7,7 @@ import type {
 import { useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { timeBlocks } from '@/features/academic/presentation';
 import { AddClassFormField } from '@/features/admin-dashboard/components/AddClassFormField';
 import { dashboardColors as colors } from '@/features/admin-dashboard/tokens';
 import { SelectField } from '@/features/classrooms/components/SelectField';
@@ -41,8 +42,8 @@ export function ClassEditor({ data, item, onClose, onSave }: Props) {
     classroomId: item?.classroomId ?? '',
     scheduleId: item?.scheduleId ?? schedules[0]?.id ?? '',
     dayOfWeek: item?.dayOfWeek ?? 'MONDAY',
-    startTime: item?.startTime ?? '08:00',
-    endTime: item?.endTime ?? '09:00',
+    startTime: item?.startTime ?? '07:00',
+    endTime: item?.endTime ?? '08:30',
     status: item?.status ?? 'Active'
   });
   const [error, setError] = useState('');
@@ -240,6 +241,30 @@ export function ClassEditor({ data, item, onClose, onSave }: Props) {
                 value={input.dayOfWeek}
                 onChange={(value) => setField('dayOfWeek', value)}
                 options={dayOptions}
+                style={styles.status}
+              />
+              <SelectField
+                label="Bloque"
+                value={
+                  timeBlocks.find(
+                    (block) => block.start === input.startTime && block.end === input.endTime
+                  )?.start ?? ''
+                }
+                placeholder="Horario libre"
+                onChange={(value) => {
+                  const block = timeBlocks.find((entry) => entry.start === value);
+                  if (!block || submitting.current) return;
+                  setInput((current) => ({
+                    ...current,
+                    startTime: block.start,
+                    endTime: block.end
+                  }));
+                  setError('');
+                }}
+                options={timeBlocks.map((block) => ({
+                  label: `${block.start} – ${block.end}`,
+                  value: block.start
+                }))}
                 style={styles.status}
               />
               <AddClassFormField

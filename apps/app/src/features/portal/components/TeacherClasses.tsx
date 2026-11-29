@@ -1,7 +1,7 @@
 import type { AcademicClass } from '@school-controller/shared';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { academicDays, dayLabels } from '@/features/academic/presentation';
+import { academicDays, dayLabels, roomName } from '@/features/academic/presentation';
 import { dashboardColors } from '@/features/admin-dashboard/tokens';
 
 type TeacherClassesProps = { classes: AcademicClass[] };
@@ -33,7 +33,8 @@ export function TeacherClasses({ classes }: TeacherClassesProps) {
             <View style={styles.sessions}>
               {ordered.map((item) => (
                 <Text key={item.id} style={styles.session}>
-                  {dayLabels[item.dayOfWeek]} {item.startTime} – {item.endTime} · Aula {item.room}
+                  {dayLabels[item.dayOfWeek]} {item.startTime} – {item.endTime} · Aula{' '}
+                  {roomName(item)}
                 </Text>
               ))}
             </View>

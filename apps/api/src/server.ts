@@ -1,4 +1,5 @@
 import type { Server } from 'node:http';
+import { fileURLToPath } from 'node:url';
 
 import { createApp } from './app.js';
 import { createAcademicRouter } from './academic/academic-router.js';
@@ -69,7 +70,14 @@ export async function startServer(): Promise<void> {
       authRouter: auth.router,
       corsOrigins: environment.corsOrigins,
       database,
-      meRouter: createMeRouter(createMeService(database.client), auth.service)
+      meRouter: createMeRouter(createMeService(database.client), auth.service),
+      ...(environment.nodeEnv === 'production'
+        ? {
+            trustProxy: true,
+            // apps/app/dist, built by `npm run build`.
+            webDirectory: fileURLToPath(new URL('../../app/dist', import.meta.url))
+          }
+        : {})
     });
     const server = await listen(app, environment.port);
 

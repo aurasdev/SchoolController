@@ -49,6 +49,8 @@ export type AcademicClass = ClassInput & {
   room: string;
   group: string;
   academicPeriodId: string;
+  /** The class is taken online (virtual room). */
+  online: boolean;
 };
 export type Department = { id: string; code: string; name: string };
 export type AcademicSubject = {
@@ -58,6 +60,8 @@ export type AcademicSubject = {
   departmentId: string | null;
   /** Teachers allowed to teach it. Empty: any teacher of the career. One: only that teacher. */
   teacherIds: string[];
+  /** Weekly 90 minute blocks, 1 to 5 (1.5 to 7.5 hours). */
+  weeklyBlocks: number;
 };
 export type AcademicGroup = {
   id: string;

@@ -159,6 +159,44 @@ describe('academic scheduling invariants', () => {
     });
   });
 
+  describe('online room and weekly hours', () => {
+    it('does not treat the online room as busy', async () => {
+      const { tx, transaction } = setup();
+      tx.classroom.findUnique.mockResolvedValue({
+        id: 'room',
+        capacity: 1000,
+        status: 'available',
+        code: '666',
+        type: 'virtual'
+      });
+      await validateClass(transaction, input);
+      expect(tx.scheduleAssignment.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            OR: [{ teacherId: 'teacher' }, { groupId: 'group' }]
+          })
+        })
+      );
+    });
+
+    it('warns when the group gets more hours than the subject asks for', async () => {
+      const { tx, transaction } = setup();
+      tx.subject.findUnique.mockResolvedValue({
+        id: 'subject',
+        name: 'Cálculo diferencial',
+        departmentId: null,
+        weeklyBlocks: 1
+      });
+      tx.scheduleAssignment.findMany.mockResolvedValue([
+        { startTime: timeAsDate('10:00'), endTime: timeAsDate('11:30') }
+      ]);
+      const value = await validateClass(transaction, input);
+      expect(value.warnings).toEqual([
+        expect.stringContaining('queda con 2.5 h a la semana y la materia pide 1.5 h')
+      ]);
+    });
+  });
+
   describe('eligible teachers', () => {
     it('lets any teacher of the career teach a subject without a list', async () => {
       const { transaction } = setup();

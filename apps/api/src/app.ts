@@ -15,6 +15,10 @@ type AppOptions = {
   database: Pick<DatabaseConnection, 'checkConnection'>;
   logger?: Pick<Console, 'error'>;
   meRouter?: Router;
+  /** Behind a hosting proxy: read the client address from it, so login limits are per person. */
+  trustProxy?: boolean;
+  /** Built web client served from the same origin, so the session cookie stays first party. */
+  webDirectory?: string;
 };
 
 export function createApp({
@@ -23,11 +27,16 @@ export function createApp({
   corsOrigins,
   database,
   logger,
-  meRouter
+  meRouter,
+  trustProxy,
+  webDirectory
 }: AppOptions): Express {
   const app = express();
 
   app.disable('x-powered-by');
+  if (trustProxy) {
+    app.set('trust proxy', 1);
+  }
   app.use(
     cors({
       credentials: true,
@@ -46,6 +55,10 @@ export function createApp({
   }
   if (meRouter) {
     app.use('/me', meRouter);
+  }
+  // The client has a single route ("/"), so plain static files are enough: no history fallback.
+  if (webDirectory) {
+    app.use(express.static(webDirectory));
   }
   app.use(notFoundHandler);
   app.use(createErrorHandler(logger));

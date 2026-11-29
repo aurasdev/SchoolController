@@ -102,7 +102,7 @@ export function dashboardPresentation(data: AcademicData, date = new Date()) {
       id: item.id,
       subject: `${item.name} · ${item.group}`,
       time: `${item.startTime} - ${item.endTime}`,
-      room: `${item.room} · ${item.teacher}`
+      room: `${roomName(item)} · ${item.teacher}`
     }));
   const upcoming: UpcomingClass[] = active
     .map((item) => {
@@ -136,7 +136,22 @@ export function dashboardPresentation(data: AcademicData, date = new Date()) {
   return { stats, todaySchedule, upcoming, activities };
 }
 
-export function weeklyBlocks(classes: AcademicClass[]): WeeklyScheduleClass[] {
+const clockText = (minutes: number) =>
+  `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+/** The school's 90 minute class blocks, 07:00 to 20:30. */
+export const timeBlocks = Array.from({ length: 9 }, (_, index) => ({
+  start: clockText(7 * 60 + index * 90),
+  end: clockText(7 * 60 + (index + 1) * 90)
+}));
+
+/** Room code as shown to people; online classes say so. */
+export const roomName = (item: AcademicClass) =>
+  item.online ? `${item.room} en línea` : item.room;
+
+export function weeklyBlocks(
+  classes: AcademicClass[],
+  detail: (item: AcademicClass) => string = (item) => item.teacher
+): WeeklyScheduleClass[] {
   const hour = (value: string) => Number(value.slice(0, 2)) + Number(value.slice(3, 5)) / 60;
   return classes
     .filter((item) => item.status === 'Active')
@@ -147,7 +162,7 @@ export function weeklyBlocks(classes: AcademicClass[]): WeeklyScheduleClass[] {
       startHour: hour(item.startTime),
       endHour: hour(item.endTime),
       subject: item.name,
-      location: `${item.room} · ${item.teacher}`,
+      location: `${roomName(item)} · ${detail(item)}`,
       time: `${item.startTime} - ${item.endTime}`
     }));
 }

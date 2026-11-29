@@ -1,7 +1,23 @@
 import { createHash } from 'node:crypto';
 
-export type SeedDay = 'MONDAY' | 'TUESDAY' | 'WEDNESDAY' | 'THURSDAY' | 'FRIDAY';
-export type SeedDepartment = { code: string; name: string; subjects: string[] };
+import {
+  ELECTIVE_BLOCK,
+  OTHER_CAREERS,
+  type RoomKind,
+  SYSTEMS_CAREER,
+  SYSTEMS_FIXED,
+  SYSTEMS_PLANNED
+} from './curriculum.js';
+import {
+  BLOCK_MINUTES,
+  type Meeting,
+  Occupancy,
+  parseSlots,
+  placeBlocks,
+  placeFixed,
+  type SeedDay
+} from './timetable.js';
+
 export type SeedTeacher = {
   employeeNumber: string;
   departmentCode: string;
@@ -26,6 +42,7 @@ export type SeedSubject = {
   departmentCode: string;
   description: string;
   roomType: string;
+  weeklyBlocks: number;
 };
 export type SeedRoom = {
   code: string;
@@ -51,104 +68,13 @@ export type SeedMeeting = {
 
 export const ACADEMIC_PERIOD_NAME = 'Agosto - Diciembre 2026';
 export const ACADEMIC_SCHEDULE_NAME = 'Horario escolar agosto - diciembre 2026';
+export const SEED_STUDY_PLAN = { year: 2024, name: 'Plan 2024' } as const;
+/** The room code students read as "this class is online". */
+export const ONLINE_ROOM = '666';
 
-export const DEPARTMENTS: SeedDepartment[] = [
-  {
-    code: 'ISC',
-    name: 'Ingeniería en Sistemas Computacionales',
-    subjects: [
-      'Fundamentos de programación',
-      'Matemáticas discretas',
-      'Cálculo diferencial',
-      'Programación orientada a objetos',
-      'Bases de datos',
-      'Redes de computadoras',
-      'Ingeniería de software',
-      'Sistemas operativos',
-      'Desarrollo de aplicaciones web',
-      'Seguridad informática'
-    ]
-  },
-  {
-    code: 'IIN',
-    name: 'Ingeniería Industrial',
-    subjects: [
-      'Introducción a la ingeniería industrial',
-      'Dibujo industrial',
-      'Estadística aplicada',
-      'Procesos de manufactura',
-      'Investigación de operaciones',
-      'Ingeniería de métodos',
-      'Gestión de la calidad',
-      'Planeación de la producción',
-      'Logística y cadena de suministro',
-      'Evaluación de proyectos industriales'
-    ]
-  },
-  {
-    code: 'ARQ',
-    name: 'Arquitectura',
-    subjects: [
-      'Fundamentos del diseño',
-      'Geometría descriptiva',
-      'Historia de la arquitectura',
-      'Expresión arquitectónica',
-      'Materiales y sistemas constructivos',
-      'Diseño arquitectónico',
-      'Estructuras arquitectónicas',
-      'Urbanismo',
-      'Instalaciones en edificios',
-      'Proyecto arquitectónico integral'
-    ]
-  },
-  {
-    code: 'DER',
-    name: 'Derecho',
-    subjects: [
-      'Introducción al estudio del derecho',
-      'Teoría del Estado',
-      'Derecho constitucional',
-      'Derecho civil',
-      'Derecho penal',
-      'Derecho administrativo',
-      'Derecho laboral',
-      'Derecho mercantil',
-      'Derecho procesal',
-      'Argumentación jurídica'
-    ]
-  },
-  {
-    code: 'MED',
-    name: 'Medicina',
-    subjects: [
-      'Anatomía humana',
-      'Biología celular',
-      'Bioquímica médica',
-      'Fisiología humana',
-      'Microbiología médica',
-      'Farmacología',
-      'Patología general',
-      'Propedéutica clínica',
-      'Medicina interna',
-      'Salud pública'
-    ]
-  },
-  {
-    code: 'LAE',
-    name: 'Administración de Empresas',
-    subjects: [
-      'Fundamentos de administración',
-      'Contabilidad financiera',
-      'Matemáticas financieras',
-      'Comportamiento organizacional',
-      'Economía empresarial',
-      'Mercadotecnia',
-      'Gestión del talento humano',
-      'Finanzas corporativas',
-      'Dirección estratégica',
-      'Desarrollo de negocios'
-    ]
-  }
+export const DEPARTMENTS = [
+  SYSTEMS_CAREER,
+  ...OTHER_CAREERS.map(({ code, name }) => ({ code, name }))
 ];
 
 const TEACHER_NAMES = [
@@ -189,7 +115,20 @@ const TEACHER_NAMES = [
   ['Natalia', 'Delgado Palacios', 'Mtra.'],
   ['Enrique', 'Mejía Rosas', 'Dr.'],
   ['Elena', 'Aguilar Cárdenas', 'Mtra.'],
-  ['Diego', 'Núñez Escobar', 'Ing.']
+  ['Diego', 'Núñez Escobar', 'Ing.'],
+  // Extra Sistemas teachers: nine groups take classes in the same period.
+  ['Iván', 'Quintero Sada', 'Ing.'],
+  ['Karla', 'Benavides Lugo', 'Mtra.'],
+  ['Omar', 'Treviño Garza', 'Mtro.'],
+  ['Liliana', 'Barrera Cantú', 'Ing.'],
+  ['Hugo', 'Elizondo Pérez', 'Dr.'],
+  ['Marisol', 'Cavazos Nieto', 'Mtra.'],
+  ['Joel', 'Saldaña Ruiz', 'Ing.'],
+  ['Brenda', 'Olivares Tamez', 'Dra.'],
+  ['Gerardo', 'Villarreal Soto', 'Mtro.'],
+  ['Nadia', 'Rentería Lozano', 'Ing.'],
+  ['Pablo', 'Zúñiga Marroquín', 'Mtro.'],
+  ['Alma', 'Figueroa Del Río', 'Dra.']
 ] as const;
 
 const STUDENT_FIRST_NAMES = [
@@ -257,40 +196,6 @@ const STUDENT_SURNAMES = [
   'Cabrera',
   'Campos'
 ];
-const DAYS: SeedDay[] = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY'];
-const COURSE_DAYS: [number, number][] = [
-  [0, 2],
-  [1, 3],
-  [2, 4],
-  [0, 3],
-  [1, 4]
-];
-// Each subject sits in exactly one semester of the study plan: the ten subjects of a career are
-// split across the four odd semesters taught in the August - December term.
-const PERIOD_SUBJECTS = [
-  [0, 1, 2],
-  [3, 4, 5],
-  [6, 7],
-  [8, 9]
-];
-const PLAN_SEMESTERS = [1, 3, 5, 7];
-export const SEED_STUDY_PLAN = { year: 2024, name: 'Plan 2024' } as const;
-// Elective block of the 5th semester: every option has its own teacher and weekly slot.
-export const ELECTIVE_BLOCK = {
-  name: 'Taller deportivo',
-  semester: 5,
-  options: ['Voleibol', 'Fútbol', 'Ajedrez']
-} as const;
-// Subject split used before study plans existed. Kept only to retire those seeded classes once.
-const LEGACY_PERIOD_SUBJECTS = [
-  [0, 1, 2, 3, 4],
-  [2, 3, 4, 5, 6],
-  [4, 5, 6, 7, 8],
-  [5, 6, 7, 8, 9]
-];
-// First and second semesters take classes in the morning, the rest from 14:30 (shift rule defaults).
-export const MORNING_SLOTS = [8 * 60, 9 * 60 + 30, 11 * 60, 12 * 60 + 30];
-export const AFTERNOON_SLOTS = [14 * 60 + 30, 16 * 60, 17 * 60 + 30, 19 * 60];
 
 function item<T>(items: readonly T[], index: number): T {
   const value = items[index];
@@ -306,118 +211,99 @@ export function academicSeedId(key: string): string {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
-function rooms(): SeedRoom[] {
-  const result: SeedRoom[] = [];
-  for (let index = 0; index < 16; index += 1) {
-    const building = index < 8 ? 'Edificio A' : 'Edificio B';
-    const code = `${index < 8 ? 'A' : 'B'}-${index % 8 < 4 ? '1' : '2'}0${(index % 4) + 1}`;
-    result.push({
-      code,
-      name: `Aula ${code}`,
-      building,
-      capacity: [30, 32, 35, 40][index % 4] ?? 30,
-      location: `${building}, ${index % 8 < 4 ? 'primer' : 'segundo'} piso`,
-      type: 'standard',
-      equipment: ['Proyector', 'Pizarrón', 'Aire acondicionado'],
-      status: index === 15 ? 'maintenance' : 'available'
-    });
-  }
-  result.push(
-    {
-      code: 'LC-01',
-      name: 'Laboratorio de cómputo 1',
-      capacity: 30,
-      location: 'Edificio C, planta baja',
-      building: 'Edificio C',
-      type: 'laboratory',
-      equipment: ['30 computadoras', 'Proyector', 'Red de datos', 'Aire acondicionado'],
-      status: 'available'
-    },
-    {
-      code: 'LC-02',
-      name: 'Laboratorio de cómputo 2',
-      capacity: 28,
-      location: 'Edificio C, primer piso',
-      building: 'Edificio C',
-      type: 'laboratory',
-      equipment: ['28 computadoras', 'Pantalla interactiva', 'Red de datos'],
-      status: 'available'
-    },
-    {
-      code: 'LM-01',
-      name: 'Laboratorio de ciencias médicas',
-      capacity: 30,
-      location: 'Edificio D, planta baja',
-      building: 'Edificio D',
-      type: 'laboratory',
-      equipment: ['Microscopios', 'Mesas de trabajo', 'Lavamanos', 'Proyector'],
-      status: 'available'
-    },
-    {
-      code: 'LM-02',
-      name: 'Laboratorio de habilidades clínicas',
-      capacity: 28,
-      location: 'Edificio D, primer piso',
-      building: 'Edificio D',
-      type: 'laboratory',
-      equipment: ['Modelos anatómicos', 'Camillas', 'Equipo de exploración'],
-      status: 'available'
-    },
-    {
-      code: 'TA-01',
-      name: 'Taller de arquitectura',
-      capacity: 32,
-      location: 'Edificio E, planta baja',
-      building: 'Edificio E',
-      type: 'workshop',
-      equipment: ['Restiradores', 'Mesas de corte', 'Proyector'],
-      status: 'available'
-    },
-    {
-      code: 'TI-01',
-      name: 'Taller de procesos industriales',
-      capacity: 30,
-      location: 'Edificio E, anexo',
-      building: 'Edificio E',
-      type: 'workshop',
-      equipment: ['Bancos de trabajo', 'Herramientas', 'Equipo de metrología'],
-      status: 'maintenance'
-    },
-    {
-      code: 'AU-01',
-      name: 'Auditorio principal',
-      capacity: 150,
-      location: 'Edificio F, acceso principal',
-      building: 'Edificio F',
-      type: 'auditorium',
-      equipment: ['Sistema de sonido', 'Proyector', 'Micrófonos', 'Escenario'],
-      status: 'available'
-    },
-    {
-      code: 'SM-01',
-      name: 'Sala de usos múltiples',
-      capacity: 60,
-      location: 'Edificio F, primer piso',
-      building: 'Edificio F',
-      type: 'auditorium',
-      equipment: ['Pantalla', 'Sistema de sonido', 'Mobiliario modular'],
-      status: 'available'
-    }
-  );
-  return result;
+function room(
+  code: string,
+  name: string,
+  type: string,
+  building: string,
+  capacity: number,
+  equipment: string[],
+  status = 'available'
+): SeedRoom {
+  return { code, name, type, building, location: building, capacity, equipment, status };
 }
 
-function roomType(departmentCode: string, subjectIndex: number): string {
-  if (departmentCode === 'ISC' && [0, 3, 4, 5, 7, 8, 9].includes(subjectIndex)) return 'laboratory';
-  if (departmentCode === 'MED' && [0, 1, 2, 4, 7].includes(subjectIndex)) return 'laboratory';
-  if (departmentCode === 'ARQ' && [0, 1, 3, 5, 9].includes(subjectIndex)) return 'workshop';
-  return 'standard';
+function rooms(): SeedRoom[] {
+  const standard = Array.from({ length: 20 }, (_, index) => {
+    const building = index < 10 ? 'Edificio A' : 'Edificio B';
+    const code = `${index < 10 ? 'A' : 'B'}-${101 + (index % 10)}`;
+    return room(
+      code,
+      `Aula ${code}`,
+      'standard',
+      building,
+      [30, 32, 35, 40][index % 4] ?? 30,
+      ['Proyector', 'Pizarrón', 'Aire acondicionado'],
+      index === 19 ? 'maintenance' : 'available'
+    );
+  });
+  const series = (
+    prefix: string,
+    count: number,
+    name: string,
+    type: string,
+    building: string,
+    equipment: string[]
+  ) =>
+    Array.from({ length: count }, (_, index) =>
+      room(`${prefix}-0${index + 1}`, `${name} ${index + 1}`, type, building, 30, equipment)
+    );
+  return [
+    ...standard,
+    ...series('LC', 6, 'Laboratorio de cómputo', 'laboratory', 'Edificio C', [
+      '30 computadoras',
+      'Proyector',
+      'Red de datos'
+    ]),
+    ...series('LM', 2, 'Laboratorio de ciencias médicas', 'laboratory', 'Edificio D', [
+      'Microscopios',
+      'Modelos anatómicos',
+      'Mesas de trabajo'
+    ]),
+    ...series('TA', 3, 'Taller de arquitectura', 'workshop', 'Edificio E', [
+      'Restiradores',
+      'Mesas de corte',
+      'Proyector'
+    ]),
+    room('TI-01', 'Taller de procesos industriales', 'workshop', 'Edificio E', 30, [
+      'Bancos de trabajo',
+      'Herramientas'
+    ]),
+    room('AU-01', 'Auditorio principal', 'auditorium', 'Edificio F', 150, [
+      'Sistema de sonido',
+      'Proyector',
+      'Escenario'
+    ]),
+    // Capacity is irrelevant online; the high value keeps the shared capacity checks happy.
+    room(ONLINE_ROOM, 'En línea', 'virtual', 'En línea', 1000, ['Plataforma virtual'])
+  ];
 }
+
+/** Rooms that fit a subject of a career. */
+function roomsFor(classrooms: SeedRoom[], departmentCode: string, kind: RoomKind): string[] {
+  const usable = classrooms.filter((value) => value.status === 'available');
+  if (kind === 'online') return [ONLINE_ROOM];
+  const prefix = ({ ISC: 'LC', MED: 'LM', ARQ: 'TA' } as Record<string, string>)[departmentCode];
+  return usable
+    .filter((value) =>
+      kind === 'lab' && prefix ? value.code.startsWith(prefix) : value.type === 'standard'
+    )
+    .map((value) => value.code);
+}
+
+const clock = (minutes: number) => new Date(Date.UTC(1970, 0, 1, 0, minutes));
+/** First class of the day by semester: 07:00, 08:30 or 13:00. */
+const firstStart = (semester: number) =>
+  semester <= 2 ? 7 * 60 : semester <= 4 ? 8 * 60 + 30 : 13 * 60;
 
 export function buildAcademicSeedData() {
   const classrooms = rooms();
   const teachers: SeedTeacher[] = TEACHER_NAMES.map(([firstName, lastName, title], index) => {
-    const department = item(DEPARTMENTS, index < 36 ? Math.floor(index / 6) : index - 36);
+    // 001-036: six per career; 037 and 038 reinforce the first two; the rest are Sistemas.
+    const department = item(
+      DEPARTMENTS,
+      index < 36 ? Math.floor(index / 6) : index < 38 ? index - 36 : 0
+    );
     const employmentStatus =
       index < 36 && index % 6 === 5
         ? Math.floor(index / 6) % 2 === 0
@@ -434,21 +320,22 @@ export function buildAcademicSeedData() {
       employmentStatus
     };
   });
+  const pool = (departmentCode: string) =>
+    teachers
+      .filter(
+        (teacher) =>
+          teacher.departmentCode === departmentCode && teacher.employmentStatus === 'Activo'
+      )
+      .map((teacher) => teacher.employeeNumber);
+
   const groups: SeedGroup[] = [];
   const students: SeedStudent[] = [];
-  const subjects: SeedSubject[] = [];
-
   for (const department of DEPARTMENTS) {
-    department.subjects.forEach((name, index) =>
-      subjects.push({
-        code: `${department.code}-${String(index + 1).padStart(3, '0')}`,
-        name,
-        departmentCode: department.code,
-        description: `Asignatura del plan de estudios de ${department.name}.`,
-        roomType: roomType(department.code, index)
-      })
-    );
-    [1, 3, 5, 7].forEach((semester) => {
+    const semesters =
+      department.code === SYSTEMS_CAREER.code
+        ? [...SYSTEMS_FIXED, ...SYSTEMS_PLANNED].map((value) => value.semester)
+        : [1, 3, 5, 7];
+    for (const semester of semesters) {
       const groupCode = `${department.code}-${semester}A`;
       groups.push({
         code: groupCode,
@@ -471,182 +358,111 @@ export function buildAcademicSeedData() {
           isActive: !(semester === 7 && ordinal === 24)
         });
       }
-    });
+    }
   }
 
+  const subjects: SeedSubject[] = [];
   const meetings: SeedMeeting[] = [];
-  const occupied = new Set<string>();
-  const available = (resource: string, day: SeedDay, slot: number) =>
-    !occupied.has(`${resource}:${day}:${slot}`);
-  groups.forEach((group, groupIndex) => {
-    const groupTeachers = teachers.filter(
-      (teacher) =>
-        teacher.departmentCode === group.departmentCode && teacher.employmentStatus === 'Activo'
-    );
-    const departmentSubjects = subjects.filter(
-      (subject) => subject.departmentCode === group.departmentCode
-    );
-    const semesterIndex = Math.floor((group.semester - 1) / 2);
-    item(PERIOD_SUBJECTS, semesterIndex).forEach((subjectIndex, courseIndex) => {
-      const subject = item(departmentSubjects, subjectIndex);
-      const teacher = item(groupTeachers, (semesterIndex + courseIndex) % groupTeachers.length);
-      item(COURSE_DAYS, courseIndex).forEach((dayIndex, meetingIndex) => {
-        const dayOfWeek = item(DAYS, dayIndex);
-        const candidates = classrooms.filter(
-          (classroom) =>
-            classroom.status === 'available' &&
-            classroom.capacity >= 25 &&
-            classroom.type === subject.roomType &&
-            (subject.roomType !== 'laboratory' ||
-              classroom.code.startsWith(group.departmentCode === 'MED' ? 'LM' : 'LC'))
-        );
-        let placed = false;
-        const shiftSlots = group.semester <= 2 ? MORNING_SLOTS : AFTERNOON_SLOTS;
-        for (let offset = 0; offset < shiftSlots.length && !placed; offset += 1) {
-          const startMinutes = item(
-            shiftSlots,
-            (groupIndex + courseIndex + offset) % shiftSlots.length
-          );
-          const slot = startMinutes;
-          if (
-            !available(`teacher-${teacher.employeeNumber}`, dayOfWeek, slot) ||
-            !available(`group-${group.code}`, dayOfWeek, slot)
-          )
-            continue;
-          const classroom = candidates.find((room) =>
-            available(`room-${room.code}`, dayOfWeek, slot)
-          );
-          if (!classroom) continue;
-          const startTime = new Date(
-            Date.UTC(1970, 0, 1, Math.floor(startMinutes / 60), startMinutes % 60)
-          );
-          const endTime = new Date(startTime.getTime() + 90 * 60_000);
-          meetings.push({
-            id: academicSeedId(`meeting:${group.code}:${subject.code}:${meetingIndex}`),
-            groupCode: group.code,
-            subjectCode: subject.code,
-            employeeNumber: teacher.employeeNumber,
-            classroomCode: classroom.code,
-            dayOfWeek,
-            startTime,
-            endTime,
-            status: 'Active'
-          });
-          [
-            `teacher-${teacher.employeeNumber}`,
-            `group-${group.code}`,
-            `room-${classroom.code}`
-          ].forEach((resource) => occupied.add(`${resource}:${dayOfWeek}:${slot}`));
-          placed = true;
-        }
-        if (!placed)
-          throw new Error(
-            `No classroom/time available for ${group.code}, ${subject.code}, ${dayOfWeek}.`
-          );
-      });
-    });
-  });
+  const entries: {
+    departmentCode: string;
+    subjectCode: string;
+    semester: number;
+    block: string | undefined;
+  }[] = [];
+  const occupancy = new Occupancy();
 
-  const electiveCode = (departmentCode: string, optionIndex: number) =>
-    `${departmentCode}-E0${optionIndex + 1}`;
-  for (const group of groups.filter((value) => value.semester === ELECTIVE_BLOCK.semester)) {
-    const pool = teachers.filter(
-      (teacher) =>
-        teacher.departmentCode === group.departmentCode && teacher.employmentStatus === 'Activo'
-    );
-    const rooms = classrooms.filter(
-      (room) => room.status === 'available' && room.type === 'standard' && room.capacity >= 25
-    );
-    ELECTIVE_BLOCK.options.forEach((optionName, optionIndex) => {
-      const code = electiveCode(group.departmentCode, optionIndex);
-      subjects.push({
-        code,
-        name: `${ELECTIVE_BLOCK.name}: ${optionName}`,
-        departmentCode: group.departmentCode,
-        description: `Opción del bloque ${ELECTIVE_BLOCK.name}.`,
-        roomType: 'standard'
-      });
-      const teacher = item(pool, (optionIndex + 4) % pool.length);
-      const dayOfWeek = item(DAYS, (optionIndex * 2 + 1) % DAYS.length);
-      for (let offset = 0; offset < AFTERNOON_SLOTS.length; offset += 1) {
-        const slot = item(AFTERNOON_SLOTS, (optionIndex + offset) % AFTERNOON_SLOTS.length);
-        const room = rooms.find((value) => available(`room-${value.code}`, dayOfWeek, slot));
-        if (
-          !room ||
-          !available(`teacher-${teacher.employeeNumber}`, dayOfWeek, slot) ||
-          !available(`group-${group.code}`, dayOfWeek, slot)
-        )
-          continue;
-        const startTime = new Date(Date.UTC(1970, 0, 1, Math.floor(slot / 60), slot % 60));
-        meetings.push({
-          id: academicSeedId(`meeting:${group.code}:${code}:0`),
-          groupCode: group.code,
-          subjectCode: code,
-          employeeNumber: teacher.employeeNumber,
-          classroomCode: room.code,
-          dayOfWeek,
-          startTime,
-          endTime: new Date(startTime.getTime() + 90 * 60_000),
-          status: 'Active'
-        });
-        [`teacher-${teacher.employeeNumber}`, `group-${group.code}`, `room-${room.code}`].forEach(
-          (resource) => occupied.add(`${resource}:${dayOfWeek}:${slot}`)
-        );
-        return;
-      }
-      throw new Error(`No classroom/time available for ${group.code}, ${code}.`);
+  /** Registers a subject of a group's semester together with its weekly classes. */
+  const add = (
+    departmentCode: string,
+    semester: number,
+    subject: { code: string; name: string; room: RoomKind },
+    place: (request: Parameters<typeof placeFixed>[1]) => Meeting[],
+    block?: string
+  ) => {
+    const groupCode = `${departmentCode}-${semester}A`;
+    const placed = place({
+      group: groupCode,
+      teachers: pool(departmentCode),
+      rooms: roomsFor(classrooms, departmentCode, subject.room),
+      shared: subject.room === 'online'
     });
+    const minutes = placed.reduce((sum, meeting) => sum + meeting.end - meeting.start, 0);
+    subjects.push({
+      code: subject.code,
+      name: subject.name,
+      departmentCode,
+      description: block ? `Opción del bloque ${block}.` : `Materia de ${semester}.º semestre.`,
+      roomType: subject.room,
+      weeklyBlocks: minutes / BLOCK_MINUTES
+    });
+    entries.push({ departmentCode, subjectCode: subject.code, semester, block });
+    placed.forEach((meeting, index) =>
+      meetings.push({
+        id: academicSeedId(`meeting:${groupCode}:${subject.code}:${index}`),
+        groupCode,
+        subjectCode: subject.code,
+        employeeNumber: meeting.teacher,
+        classroomCode: meeting.room,
+        dayOfWeek: meeting.day,
+        startTime: clock(meeting.start),
+        endTime: clock(meeting.end),
+        status: 'Active'
+      })
+    );
+  };
+
+  // Known timetables first, so the generated ones work around them.
+  for (const { semester, subjects: list } of SYSTEMS_FIXED)
+    for (const subject of list)
+      add(SYSTEMS_CAREER.code, semester, subject, (request) =>
+        placeFixed(occupancy, request, parseSlots(subject.at))
+      );
+  const generated = [
+    ...SYSTEMS_PLANNED.map((value) => ({ ...value, code: SYSTEMS_CAREER.code })),
+    ...OTHER_CAREERS.flatMap((career) =>
+      career.semesters.map((value) => ({ ...value, code: career.code }))
+    )
+  ];
+  for (const { code, semester, subjects: list } of generated) {
+    // Longest subjects first: they are the hardest to fit without holes.
+    for (const subject of [...list].sort((a, b) => b.blocks - a.blocks))
+      add(code, semester, subject, (request) =>
+        placeBlocks(occupancy, request, subject.blocks, firstStart(semester))
+      );
+    if (code !== SYSTEMS_CAREER.code && semester === ELECTIVE_BLOCK.semester)
+      ELECTIVE_BLOCK.options.forEach((option, index) =>
+        add(
+          code,
+          semester,
+          {
+            code: `${code}-E0${index + 1}`,
+            name: `${ELECTIVE_BLOCK.name}: ${option}`,
+            room: 'standard'
+          },
+          (request) => placeBlocks(occupancy, request, 1, firstStart(semester)),
+          ELECTIVE_BLOCK.name
+        )
+      );
   }
 
-  const subjectCode = (departmentCode: string, index: number) =>
-    `${departmentCode}-${String(index + 1).padStart(3, '0')}`;
   const studyPlans = DEPARTMENTS.map((department) => ({
     departmentCode: department.code,
     ...SEED_STUDY_PLAN,
-    entries: [
-      ...PERIOD_SUBJECTS.flatMap((indexes, semesterIndex) =>
-        indexes.map((subjectIndex) => ({
-          subjectCode: subjectCode(department.code, subjectIndex),
-          semester: item(PLAN_SEMESTERS, semesterIndex),
-          block: undefined as string | undefined
-        }))
-      ),
-      ...ELECTIVE_BLOCK.options.map((_option, optionIndex) => ({
-        subjectCode: electiveCode(department.code, optionIndex),
-        semester: ELECTIVE_BLOCK.semester,
-        block: ELECTIVE_BLOCK.name as string | undefined
-      }))
-    ]
+    entries: entries.filter((entry) => entry.departmentCode === department.code)
   }));
-  const legacyMeetingIds = groups.flatMap((group) =>
-    item(LEGACY_PERIOD_SUBJECTS, Math.floor((group.semester - 1) / 2)).flatMap(
-      (subjectIndex, courseIndex) =>
-        item(COURSE_DAYS, courseIndex).map((_day, meetingIndex) =>
-          academicSeedId(
-            `meeting:${group.code}:${subjectCode(group.departmentCode, subjectIndex)}:${meetingIndex}`
-          )
-        )
-    )
-  );
 
   // Teachers allowed to teach each subject: the one the seed assigned, plus a second teacher of the
-  // career for subjects with an odd code number. A single entry means "only that teacher".
+  // career for every other subject. A single entry means "only that teacher".
   const assigned = new Map(
     meetings.map((meeting) => [meeting.subjectCode, meeting.employeeNumber])
   );
-  const subjectTeachers = [...assigned].flatMap(([code, employeeNumber]) => {
-    const pool = teachers.filter(
-      (teacher) =>
-        teacher.departmentCode === code.split('-')[0] && teacher.employmentStatus === 'Activo'
-    );
-    const next = item(
-      pool,
-      (pool.findIndex((t) => t.employeeNumber === employeeNumber) + 1) % pool.length
-    );
-    const second = Number(code.slice(-3)) % 2 === 1 && next.employeeNumber !== employeeNumber;
+  const subjectTeachers = [...assigned].flatMap(([subjectCode, employeeNumber], index) => {
+    const subject = subjects.find((value) => value.code === subjectCode);
+    const colleagues = pool(subject?.departmentCode ?? '');
+    const next = item(colleagues, (colleagues.indexOf(employeeNumber) + 1) % colleagues.length);
     return [
-      { subjectCode: code, employeeNumber },
-      ...(second ? [{ subjectCode: code, employeeNumber: next.employeeNumber }] : [])
+      { subjectCode, employeeNumber },
+      ...(index % 2 === 0 && next !== employeeNumber ? [{ subjectCode, employeeNumber: next }] : [])
     ];
   });
 
@@ -659,7 +475,6 @@ export function buildAcademicSeedData() {
     classrooms,
     meetings,
     studyPlans,
-    subjectTeachers,
-    legacyMeetingIds
+    subjectTeachers
   };
 }

@@ -65,7 +65,8 @@ export function toAcademicClass(
     students: entry.group._count.students,
     room: entry.classroom.code,
     group: entry.group.code,
-    academicPeriodId: entry.academicPeriodId
+    academicPeriodId: entry.academicPeriodId,
+    online: entry.classroom.type === 'virtual'
   };
 }
 const notFound = (label: string) => new AppError(404, 'NOT_FOUND', `${label} no existe.`);
@@ -209,7 +210,8 @@ export async function validateClass(tx: Transaction, input: ClassInput, existing
       OR: [
         { teacherId: input.teacherId },
         { groupId: input.groupId },
-        { classroomId: input.classroomId }
+        // The online room holds any number of classes at once.
+        ...(classroom.type === 'virtual' ? [] : [{ classroomId: input.classroomId }])
       ]
     },
     include: { subject: true, classroom: true, group: true }
@@ -246,12 +248,30 @@ export async function validateClass(tx: Transaction, input: ClassInput, existing
         planSemester: plan.subjects[0]?.semester
       })
     : null;
+  const sameSubject = await tx.scheduleAssignment.findMany({
+    where: {
+      ...(existingId ? { id: { not: existingId } } : {}),
+      academicPeriodId: schedule.academicPeriodId,
+      groupId: input.groupId,
+      subjectId: input.subjectId
+    },
+    select: { startTime: true, endTime: true }
+  });
+  const weekly = sameSubject.reduce(
+    (sum, entry) => sum + duration(entry.startTime, entry.endTime),
+    duration(startTime, endTime)
+  );
+  const allowed = (subject.weeklyBlocks ?? 0) * 1.5;
+  const hoursIssue =
+    allowed && weekly > allowed
+      ? `El grupo ${group.code} queda con ${weekly} h a la semana y la materia pide ${allowed} h.`
+      : null;
   return {
     academicPeriodId: schedule.academicPeriodId,
     startTime,
     endTime,
     subjectName: subject.name,
-    warnings: [shift, planIssue]
+    warnings: [shift, planIssue, hoursIssue]
       .filter((message): message is string => message !== null)
       .map((message) => `${subject.name}: ${message}`)
   };
@@ -359,11 +379,12 @@ export function createAcademicService(client: PrismaClient) {
               }))
             })),
             departments: departments.map(({ id, code, name }) => ({ id, code, name })),
-            subjects: subjects.map(({ id, code, name, departmentId, teachers }) => ({
+            subjects: subjects.map(({ id, code, name, departmentId, teachers, weeklyBlocks }) => ({
               id,
               code,
               name,
               departmentId,
+              weeklyBlocks,
               teacherIds: teachers.map((entry) => entry.teacherId)
             })),
             groups: groups.map((group) => ({
@@ -401,7 +422,10 @@ export function createAcademicService(client: PrismaClient) {
                   ? room.status
                   : 'available',
               type:
-                room.type === 'workshop' || room.type === 'laboratory' || room.type === 'auditorium'
+                room.type === 'workshop' ||
+                room.type === 'laboratory' ||
+                room.type === 'auditorium' ||
+                room.type === 'virtual'
                   ? room.type
                   : 'standard',
               weeklyOccupancy: Math.min(
@@ -593,6 +617,10 @@ export function createAcademicService(client: PrismaClient) {
               }
             }
           });
+          // Classes copy whether their room is online, so that cannot change under them.
+          const current = await tx.classroom.findUnique({ where: { id } });
+          if (sessions.length && (current?.type === 'virtual') !== (input.type === 'virtual'))
+            throw conflict('Reasigna las clases del aula antes de cambiar si es en línea.');
           if (input.status !== 'available' && sessions.length)
             throw conflict('Reasigna las clases del aula antes de cambiar su disponibilidad.');
           if (sessions.some((session) => session.group._count.students > input.capacity))
@@ -710,6 +738,19 @@ export function createAcademicService(client: PrismaClient) {
           teacherIds.length
             ? `Se actualizaron los docentes habilitados para ${subject.name}.`
             : `${subject.name} quedó abierta a cualquier docente de la carrera.`
+        );
+        return { id: subject.id };
+      });
+    },
+
+    async saveSubjectHours(subjectId: string, weeklyBlocks: number) {
+      return write(client, async (tx) => {
+        const subject = await tx.subject.findUnique({ where: { id: subjectId } });
+        if (!subject) throw notFound('La materia');
+        await tx.subject.update({ where: { id: subjectId }, data: { weeklyBlocks } });
+        await recordActivity(
+          tx,
+          `${subject.name} quedó con ${weeklyBlocks * 1.5} horas por semana.`
         );
         return { id: subject.id };
       });

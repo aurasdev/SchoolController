@@ -2,7 +2,15 @@ import { describe, expect, it } from 'vitest';
 
 import { defaultShiftSettings, shiftWarning } from './shift-rules.js';
 
-const enabled = { ...defaultShiftSettings, enabled: true };
+// Explicit hours: the cases below do not depend on the school's current default shifts.
+const enabled = {
+  ...defaultShiftSettings,
+  enabled: true,
+  morningSemesters: [1, 2],
+  afternoonSemesters: [3, 4, 5, 6, 7, 8, 9, 10],
+  morningStart: '08:00',
+  afternoonStart: '14:30'
+};
 
 describe('shiftWarning', () => {
   it('never warns when the rule is disabled', () => {

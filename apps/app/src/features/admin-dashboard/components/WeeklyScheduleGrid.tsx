@@ -10,9 +10,38 @@ const timeColumnWidth = 96;
 type ClassBlockProps = {
   classItem: WeeklyScheduleClass;
   gridStartHour: number;
+  lane: number;
+  lanes: number;
 };
 
-function ClassBlock({ classItem, gridStartHour }: ClassBlockProps) {
+/** Side by side positions for classes that share a time (several online classes, for instance). */
+function withLanes(classes: WeeklyScheduleClass[]) {
+  const ends: number[] = [];
+  const placed = [...classes]
+    .sort((a, b) => a.startHour - b.startHour)
+    .map((classItem) => {
+      const free = ends.findIndex((end) => end <= classItem.startHour);
+      const lane = free === -1 ? ends.length : free;
+      ends[lane] = classItem.endHour;
+      return { classItem, lane };
+    });
+  return placed.map((entry) => ({
+    ...entry,
+    lanes:
+      1 +
+      Math.max(
+        ...placed
+          .filter(
+            ({ classItem }) =>
+              classItem.startHour < entry.classItem.endHour &&
+              classItem.endHour > entry.classItem.startHour
+          )
+          .map(({ lane }) => lane)
+      )
+  }));
+}
+
+function ClassBlock({ classItem, gridStartHour, lane, lanes }: ClassBlockProps) {
   const top = (classItem.startHour - gridStartHour) * rowHeight;
   const height = (classItem.endHour - classItem.startHour) * rowHeight - 4;
 
@@ -23,7 +52,9 @@ function ClassBlock({ classItem, gridStartHour }: ClassBlockProps) {
         {
           backgroundColor: classItem.backgroundColor,
           height,
-          top
+          left: `${(lane * 100) / lanes}%`,
+          top,
+          width: `${100 / lanes}%`
         }
       ]}
     >
@@ -82,11 +113,13 @@ export function WeeklyScheduleGrid({ classes }: { classes: WeeklyScheduleClass[]
               {scheduleHours.map((hour) => (
                 <View key={`${day}-${hour}`} style={styles.gridLine} />
               ))}
-              {dayClasses.map((classItem) => (
+              {withLanes(dayClasses).map(({ classItem, lane, lanes }) => (
                 <ClassBlock
                   classItem={classItem}
                   gridStartHour={gridStartHour}
                   key={classItem.id}
+                  lane={lane}
+                  lanes={lanes}
                 />
               ))}
             </View>
@@ -111,10 +144,8 @@ const styles = StyleSheet.create({
   classBlock: {
     borderRadius: 6,
     flexDirection: 'row',
-    left: 0,
     overflow: 'hidden',
-    position: 'absolute',
-    right: 0
+    position: 'absolute'
   },
   classCopy: {
     flex: 1,

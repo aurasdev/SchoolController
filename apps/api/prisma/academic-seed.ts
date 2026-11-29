@@ -44,7 +44,7 @@ async function validateAcademicPeriod(client: Prisma.TransactionClient, academic
     for (const resource of [
       `teacher-${assignment.teacherId}`,
       `group-${assignment.groupId}`,
-      `classroom-${assignment.classroomId}`
+      ...(assignment.classroom.type === 'virtual' ? [] : [`classroom-${assignment.classroomId}`])
     ]) {
       const key = `${resource}:${assignment.dayOfWeek}`;
       const intervals = occupied.get(key) ?? [];
@@ -177,17 +177,12 @@ export async function seedAcademicData(client: PrismaClient) {
             code: subject.code,
             name: subject.name,
             description: subject.description,
+            weeklyBlocks: subject.weeklyBlocks,
             departmentId: departmentId(subject.departmentCode)
           },
           update: {}
         });
         subjectIds.set(subject.code, record.id);
-      }
-      if (!(await transaction.studyPlan.count())) {
-        // First run with study plans: retire the earlier seeded timetable, which mixed semesters.
-        await transaction.scheduleAssignment.deleteMany({
-          where: { id: { in: data.legacyMeetingIds } }
-        });
       }
       for (const plan of data.studyPlans) {
         const planDepartmentId = departmentId(plan.departmentCode);
@@ -280,7 +275,7 @@ export async function seedAcademicData(client: PrismaClient) {
           createdAt: new Date('2026-10-27T15:30:00.000Z')
         },
         {
-          title: 'Directorio de alumnos actualizado: 24 grupos inscritos',
+          title: `Directorio de alumnos actualizado: ${data.groups.length} grupos inscritos`,
           createdAt: new Date('2026-10-27T14:45:00.000Z')
         },
         {
@@ -292,7 +287,7 @@ export async function seedAcademicData(client: PrismaClient) {
           createdAt: new Date('2026-10-26T17:20:00.000Z')
         },
         {
-          title: 'Mantenimiento programado en aula B-204 y taller TI-01',
+          title: 'Mantenimiento programado en el aula B-110',
           createdAt: new Date('2026-10-23T18:00:00.000Z')
         }
       ];
@@ -320,7 +315,8 @@ export async function seedAcademicData(client: PrismaClient) {
         validation: 'Sin cruces de docente, grupo o aula; capacidades y relaciones correctas.'
       };
     },
-    { maxWait: 10_000, timeout: 120_000 }
+    // Thousands of upserts: seeding a hosted database over the internet takes several minutes.
+    { maxWait: 10_000, timeout: 900_000 }
   );
 }
 

@@ -2,10 +2,10 @@ import type { ShiftSettings } from '@school-controller/shared';
 
 export const defaultShiftSettings: ShiftSettings = {
   enabled: false,
-  morningSemesters: [1, 2],
-  afternoonSemesters: [3, 4, 5, 6, 7, 8, 9, 10],
-  morningStart: '08:00',
-  afternoonStart: '14:30',
+  morningSemesters: [1, 2, 3, 4],
+  afternoonSemesters: [5, 6, 7, 8, 9, 10],
+  morningStart: '07:00',
+  afternoonStart: '13:00',
   dayEnd: '22:00'
 };
 

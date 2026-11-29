@@ -1,7 +1,7 @@
 import type { AcademicClass } from '@school-controller/shared';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { academicDays, dayLabels } from '@/features/academic/presentation';
+import { academicDays, dayLabels, roomName } from '@/features/academic/presentation';
 import { dashboardColors } from '@/features/admin-dashboard/tokens';
 
 type ScheduleListProps = {
@@ -31,7 +31,7 @@ export function ScheduleList({ classes, detail }: ScheduleListProps) {
                 <View style={styles.copy}>
                   <Text style={styles.subject}>{item.name}</Text>
                   <Text style={styles.detail}>
-                    Aula {item.room} · {detail(item)}
+                    Aula {roomName(item)} · {detail(item)}
                   </Text>
                 </View>
               </View>

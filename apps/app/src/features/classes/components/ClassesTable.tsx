@@ -1,5 +1,6 @@
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { roomName } from '@/features/academic/presentation';
 import { dashboardColors as colors } from '@/features/admin-dashboard/tokens';
 import { classroomColors } from '@/features/classrooms/tokens';
 import type { AcademicClass } from '@/features/classes/content';
@@ -53,7 +54,7 @@ export function ClassesTable({ classes, onEdit }: Props) {
               </View>
               <View role="cell" style={{ flex: columns[3].flex }}>
                 <Text style={styles.muted}>{item.schedule}</Text>
-                <Text style={styles.secondary}>Aula {item.room}</Text>
+                <Text style={styles.secondary}>Aula {roomName(item)}</Text>
               </View>
               <Text role="cell" style={[styles.text, { flex: columns[4].flex }]}>
                 {item.students} alumnos

@@ -73,7 +73,13 @@ export const classroomsCopy = {
   viewDetail: 'Ver detalle'
 } as const;
 
-export const classroomTypes: ClassroomType[] = ['standard', 'workshop', 'laboratory', 'auditorium'];
+export const classroomTypes: ClassroomType[] = [
+  'standard',
+  'workshop',
+  'laboratory',
+  'auditorium',
+  'virtual'
+];
 
 export const classroomStatuses: ClassroomStatus[] = ['available', 'occupied', 'maintenance'];
 
@@ -81,6 +87,7 @@ export const classroomTypeLabels: Record<ClassroomType, string> = {
   auditorium: 'Aula magna',
   laboratory: 'Laboratorio',
   standard: 'Aula estándar',
+  virtual: 'En línea',
   workshop: 'Taller'
 };
 
@@ -96,7 +103,8 @@ export const classroomBuildings = [
   'Edificio C',
   'Edificio D',
   'Edificio E',
-  'Edificio F'
+  'Edificio F',
+  'En línea'
 ];
 
 export const classroomTypeOptions: SelectOption<ClassroomType>[] = classroomTypes.map((value) => ({

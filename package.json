@@ -17,6 +17,7 @@
     "android": "npm run android -w @school-controller/app",
     "ios": "npm run ios -w @school-controller/app",
     "build": "turbo build",
+    "start": "npm run prisma:deploy -w @school-controller/api && npm run start -w @school-controller/api",
     "lint": "turbo lint",
     "test": "turbo test",
     "typecheck": "turbo typecheck",

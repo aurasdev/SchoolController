@@ -41,8 +41,11 @@ export const classroomSchema = z
     code,
     equipment: z.array(z.string().trim().min(1).max(100)).max(30),
     status: z.enum(['available', 'occupied', 'maintenance']),
-    type: z.enum(['standard', 'workshop', 'laboratory', 'auditorium'])
+    type: z.enum(['standard', 'workshop', 'laboratory', 'auditorium', 'virtual'])
   })
+  .strict();
+export const subjectHoursSchema = z
+  .object({ weeklyBlocks: z.number().int().min(1).max(5) })
   .strict();
 const time = z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/, 'Usa el formato HH:mm.');
 export const classSchema = z
