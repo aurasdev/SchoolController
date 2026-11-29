@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -61,6 +61,7 @@ export function SelectField<T extends string>({
   value
 }: SelectFieldProps<T>) {
   const [isOpen, setIsOpen] = useState(false);
+  const fieldRef = useRef<View>(null);
   const selected = options.find((option) => option.value === value);
 
   useEffect(() => {
@@ -68,8 +69,16 @@ export function SelectField<T extends string>({
     const dismiss = (event: KeyboardEvent) => {
       if (event.key === 'Escape') setIsOpen(false);
     };
+    const dismissOutside = (event: MouseEvent) => {
+      const field = fieldRef.current as unknown as Node | null;
+      if (field && !field.contains(event.target as Node)) setIsOpen(false);
+    };
     document.addEventListener('keydown', dismiss);
-    return () => document.removeEventListener('keydown', dismiss);
+    document.addEventListener('mousedown', dismissOutside, true);
+    return () => {
+      document.removeEventListener('keydown', dismiss);
+      document.removeEventListener('mousedown', dismissOutside, true);
+    };
   }, [isOpen]);
 
   const handleToggle = useCallback(() => {
@@ -85,7 +94,7 @@ export function SelectField<T extends string>({
   );
 
   return (
-    <View style={[styles.field, style, isOpen && styles.openField]}>
+    <View ref={fieldRef} style={[styles.field, style, isOpen && styles.openField]}>
       <Text style={styles.label}>{label}</Text>
       <Pressable
         accessibilityLabel={label}
