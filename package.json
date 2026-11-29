@@ -69,5 +69,9 @@
     "prisma@7.10.0": true,
     "@prisma/engines@7.10.0": true,
     "fsevents": false
+  },
+  "dependencies": {
+    "@neon/config": "^1.14.8",
+    "@neon/env": "^2.1.11"
   }
 }

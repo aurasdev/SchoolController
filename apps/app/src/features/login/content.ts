@@ -1,4 +1,5 @@
 export const loginCopy = {
+  demoNotice: 'Proyecto escolar de demostración: no es el sitio oficial del IEST Anáhuac.',
   brand: {
     institution: 'IEST Anáhuac',
     title: 'School Controller',
